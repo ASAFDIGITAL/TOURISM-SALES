@@ -48,11 +48,11 @@ class TripsRelationManager extends RelationManager
                     ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
-                    ->getStateUsing(fn ($record) => $record->payments->sum('amount'))
+                    ->getStateUsing(fn ($record) => $record->paid_amount)
                     ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
-                    ->getStateUsing(fn ($record) => $record->total_amount - $record->payments->sum('amount'))
+                    ->getStateUsing(fn ($record) => $record->balance)
                     ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                     ->weight('bold'),

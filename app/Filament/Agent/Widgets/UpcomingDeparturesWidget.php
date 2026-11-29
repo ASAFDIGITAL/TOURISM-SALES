@@ -54,13 +54,12 @@ class UpcomingDeparturesWidget extends Widget
                 ->where('status', '!=', 'cancelled')
                 ->whereDate('start_date', '>=', now()->toDateString())
                 ->whereDate('start_date', '<=', now()->addDays(21)->toDateString())
-                ->with(['customer', 'payments'])
+                ->with(['customer', 'payments', 'tenant'])
                 ->orderBy('start_date')
                 ->limit(6)
                 ->get()
-                ->map(function (Trip $trip) use ($symbol) {
-                    $paid = (float) $trip->payments->sum('amount');
-                    $balance = max(0, (float) $trip->total_amount - $paid);
+                ->map(function (Trip $trip) {
+                    $balance = max(0, (float) $trip->balance);
                     $daysUntil = (int) now()->startOfDay()->diffInDays($trip->start_date->copy()->startOfDay(), false);
 
                     return [
@@ -70,7 +69,7 @@ class UpcomingDeparturesWidget extends Widget
                         'date' => $trip->start_date->format('d/m/Y'),
                         'days_until' => $daysUntil,
                         'balance' => $balance,
-                        'balance_formatted' => $symbol . number_format($balance, 0),
+                        'balance_formatted' => $trip->currency_symbol . number_format($balance, 0),
                         'url' => TripResource::getUrl('edit', ['record' => $trip->id]),
                     ];
                 })

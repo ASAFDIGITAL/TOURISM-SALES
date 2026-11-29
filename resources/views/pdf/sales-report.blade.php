@@ -343,9 +343,9 @@
             <tbody>
                 @foreach($trips as $trip)
                     @php
-                        $paid = (float) $trip->payments->sum('amount');
+                        $paid = $trip->paid_amount;
                         $total = (float) $trip->total_amount;
-                        $balance = $total - $paid;
+                        $balance = max(0, round($total - $paid, 2));
                         $rowSym = $trip->currency_symbol;
                         $startDate = $trip->start_date ? $trip->start_date->format('d/m/Y') : '–';
                         $statusLabel = $f($t("ui.{$trip->status}"));

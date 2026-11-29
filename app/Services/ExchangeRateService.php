@@ -10,31 +10,31 @@ class ExchangeRateService
     public const CACHE_TTL_HOURS = 6;
 
     /**
-     * Curated world currencies for travel agencies with localized names (he, ar, en) and symbols.
+     * Curated world currencies for travel agencies with localized names (he, ar, en), symbols, flags, and accent colors.
      *
-     * @var array<string, array{symbol: string, he: string, ar: string, en: string, usd_fallback: float}>
+     * @var array<string, array{symbol: string, flag: string, color: string, he: string, ar: string, en: string, usd_fallback: float}>
      */
     public const WORLD_CURRENCIES = [
-        'ILS' => ['symbol' => '₪', 'he' => 'שקל חדש', 'ar' => 'شيكل إسرائيلي', 'en' => 'Israeli Shekel', 'usd_fallback' => 3.65],
-        'USD' => ['symbol' => '$', 'he' => 'דולר אמריקאי', 'ar' => 'دولار أمريكي', 'en' => 'US Dollar', 'usd_fallback' => 1.00],
-        'EUR' => ['symbol' => '€', 'he' => 'אירו', 'ar' => 'يورو', 'en' => 'Euro', 'usd_fallback' => 0.92],
-        'GBP' => ['symbol' => '£', 'he' => 'לירה שטרלינג', 'ar' => 'جنيه إسترليني', 'en' => 'British Pound', 'usd_fallback' => 0.79],
-        'AED' => ['symbol' => 'د.إ', 'he' => 'דירהם אמירתי', 'ar' => 'درهم إماراتي', 'en' => 'UAE Dirham', 'usd_fallback' => 3.67],
-        'JOD' => ['symbol' => 'د.أ', 'he' => 'דינר ירדני', 'ar' => 'دينار أردني', 'en' => 'Jordanian Dinar', 'usd_fallback' => 0.71],
-        'EGP' => ['symbol' => 'E£', 'he' => 'לירה מצרית', 'ar' => 'جنيه مصري', 'en' => 'Egyptian Pound', 'usd_fallback' => 49.00],
-        'SAR' => ['symbol' => 'ر.س', 'he' => 'ריאל סעודי', 'ar' => 'ريال سعودي', 'en' => 'Saudi Riyal', 'usd_fallback' => 3.75],
-        'QAR' => ['symbol' => 'ر.ق', 'he' => 'ריאל קטארי', 'ar' => 'ريال قطري', 'en' => 'Qatari Riyal', 'usd_fallback' => 3.64],
-        'TRY' => ['symbol' => '₺', 'he' => 'לירה טורקית', 'ar' => 'ليرة تركية', 'en' => 'Turkish Lira', 'usd_fallback' => 35.00],
-        'CHF' => ['symbol' => 'CHF', 'he' => 'פרנק שווייצרי', 'ar' => 'فرنك سويسري', 'en' => 'Swiss Franc', 'usd_fallback' => 0.88],
-        'CAD' => ['symbol' => 'C$', 'he' => 'דולר קנדי', 'ar' => 'دولار كندي', 'en' => 'Canadian Dollar', 'usd_fallback' => 1.40],
-        'AUD' => ['symbol' => 'A$', 'he' => 'דולר אוסטרלי', 'ar' => 'دولار أسترالي', 'en' => 'Australian Dollar', 'usd_fallback' => 1.54],
-        'THB' => ['symbol' => '฿', 'he' => 'באט תאילנדי', 'ar' => 'بات تايلندي', 'en' => 'Thai Baht', 'usd_fallback' => 34.50],
-        'JPY' => ['symbol' => '¥', 'he' => 'ין יפני', 'ar' => 'ين ياباني', 'en' => 'Japanese Yen', 'usd_fallback' => 152.00],
-        'MAD' => ['symbol' => 'MAD', 'he' => 'דירהם מרוקאי', 'ar' => 'درهم مغربي', 'en' => 'Moroccan Dirham', 'usd_fallback' => 9.90],
-        'PLN' => ['symbol' => 'zł', 'he' => 'זלוטי פולני', 'ar' => 'زلوتي بولندي', 'en' => 'Polish Zloty', 'usd_fallback' => 4.02],
-        'CZK' => ['symbol' => 'Kč', 'he' => 'קורונה צ\'כית', 'ar' => 'كرونة تشيكية', 'en' => 'Czech Koruna', 'usd_fallback' => 23.40],
-        'HUF' => ['symbol' => 'Ft', 'he' => 'פורינט הונגרי', 'ar' => 'فورنت مجري', 'en' => 'Hungarian Forint', 'usd_fallback' => 375.00],
-        'RON' => ['symbol' => 'lei', 'he' => 'לאו רומני', 'ar' => 'ليو روماني', 'en' => 'Romanian Leu', 'usd_fallback' => 4.60],
+        'ILS' => ['symbol' => '₪', 'flag' => '🇮🇱', 'color' => '#0284c7', 'he' => 'שקל חדש', 'ar' => 'شيكل إسرائيلي', 'en' => 'Israeli Shekel', 'usd_fallback' => 3.65],
+        'USD' => ['symbol' => '$', 'flag' => '🇺🇸', 'color' => '#059669', 'he' => 'דולר אמריקאי', 'ar' => 'دولار أمريكي', 'en' => 'US Dollar', 'usd_fallback' => 1.00],
+        'EUR' => ['symbol' => '€', 'flag' => '🇪🇺', 'color' => '#2563eb', 'he' => 'אירו', 'ar' => 'يورو', 'en' => 'Euro', 'usd_fallback' => 0.92],
+        'GBP' => ['symbol' => '£', 'flag' => '🇬🇧', 'color' => '#7c3aed', 'he' => 'לירה שטרלינג', 'ar' => 'جنيه إسترليني', 'en' => 'British Pound', 'usd_fallback' => 0.79],
+        'AED' => ['symbol' => 'د.إ', 'flag' => '🇦🇪', 'color' => '#d97706', 'he' => 'דירהם אמירתי', 'ar' => 'درهم إماراتي', 'en' => 'UAE Dirham', 'usd_fallback' => 3.67],
+        'JOD' => ['symbol' => 'د.أ', 'flag' => '🇯🇴', 'color' => '#dc2626', 'he' => 'דינר ירדני', 'ar' => 'دينار أردني', 'en' => 'Jordanian Dinar', 'usd_fallback' => 0.71],
+        'EGP' => ['symbol' => 'E£', 'flag' => '🇪🇬', 'color' => '#b45309', 'he' => 'לירה מצרית', 'ar' => 'جنيه مصري', 'en' => 'Egyptian Pound', 'usd_fallback' => 49.00],
+        'SAR' => ['symbol' => 'ر.س', 'flag' => '🇸🇦', 'color' => '#15803d', 'he' => 'ריאל סעודי', 'ar' => 'ريال سعودي', 'en' => 'Saudi Riyal', 'usd_fallback' => 3.75],
+        'QAR' => ['symbol' => 'ر.ق', 'flag' => '🇶🇦', 'color' => '#9f1239', 'he' => 'ריאל קטארי', 'ar' => 'ريال قطري', 'en' => 'Qatari Riyal', 'usd_fallback' => 3.64],
+        'TRY' => ['symbol' => '₺', 'flag' => '🇹🇷', 'color' => '#e11d48', 'he' => 'לירה טורקית', 'ar' => 'ليرة تركية', 'en' => 'Turkish Lira', 'usd_fallback' => 35.00],
+        'CHF' => ['symbol' => 'CHF', 'flag' => '🇨🇭', 'color' => '#dc2626', 'he' => 'פרנק שווייצרי', 'ar' => 'فرنك سويسري', 'en' => 'Swiss Franc', 'usd_fallback' => 0.88],
+        'CAD' => ['symbol' => 'C$', 'flag' => '🇨🇦', 'color' => '#ef4444', 'he' => 'דולר קנדי', 'ar' => 'دולار كندي', 'en' => 'Canadian Dollar', 'usd_fallback' => 1.40],
+        'AUD' => ['symbol' => 'A$', 'flag' => '🇦🇺', 'color' => '#0369a1', 'he' => 'דולר אוסטרלי', 'ar' => 'دולار أسترالي', 'en' => 'Australian Dollar', 'usd_fallback' => 1.54],
+        'THB' => ['symbol' => '฿', 'flag' => '🇹🇭', 'color' => '#4f46e5', 'he' => 'באט תאילנדי', 'ar' => 'بات تايلندي', 'en' => 'Thai Baht', 'usd_fallback' => 34.50],
+        'JPY' => ['symbol' => '¥', 'flag' => '🇯🇵', 'color' => '#be123c', 'he' => 'ין יפני', 'ar' => 'ين ياباني', 'en' => 'Japanese Yen', 'usd_fallback' => 152.00],
+        'MAD' => ['symbol' => 'MAD', 'flag' => '🇲🇦', 'color' => '#b91c1c', 'he' => 'דירהם מרוקאי', 'ar' => 'درهم مغربي', 'en' => 'Moroccan Dirham', 'usd_fallback' => 9.90],
+        'PLN' => ['symbol' => 'zł', 'flag' => '🇵🇱', 'color' => '#e11d48', 'he' => 'זלוטי פולני', 'ar' => 'زلوتي بولندي', 'en' => 'Polish Zloty', 'usd_fallback' => 4.02],
+        'CZK' => ['symbol' => 'Kč', 'flag' => '🇨🇿', 'color' => '#1d4ed8', 'he' => 'קורונה צ\'כית', 'ar' => 'كرونة تشيكية', 'en' => 'Czech Koruna', 'usd_fallback' => 23.40],
+        'HUF' => ['symbol' => 'Ft', 'flag' => '🇭🇺', 'color' => '#16a34a', 'he' => 'פורינט הונגרי', 'ar' => 'فورنت مجري', 'en' => 'Hungarian Forint', 'usd_fallback' => 375.00],
+        'RON' => ['symbol' => 'lei', 'flag' => '🇷🇴', 'color' => '#ca8a04', 'he' => 'לאו רומני', 'ar' => 'ليو روماني', 'en' => 'Romanian Leu', 'usd_fallback' => 4.60],
     ];
 
     public const DEFAULT_ENABLED_CURRENCIES = ['ILS', 'USD', 'EUR', 'GBP'];
@@ -49,6 +49,25 @@ class ExchangeRateService
         $upper = strtoupper((string) $code);
 
         return self::WORLD_CURRENCIES[$upper]['symbol'] ?? ($upper !== '' ? $upper : '$');
+    }
+
+    /**
+     * @return array{code: string, symbol: string, flag: string, color: string, name: string}
+     */
+    public static function getCurrencyMeta(string $code, ?string $locale = null): array
+    {
+        $upper = strtoupper($code);
+        $lang = $locale ?: app()->getLocale();
+        $lang = in_array($lang, ['he', 'ar', 'en'], true) ? $lang : 'he';
+        $meta = self::WORLD_CURRENCIES[$upper] ?? null;
+
+        return [
+            'code' => $upper,
+            'symbol' => $meta['symbol'] ?? $upper,
+            'flag' => $meta['flag'] ?? '💱',
+            'color' => $meta['color'] ?? '#f59e0b',
+            'name' => $meta[$lang] ?? $upper,
+        ];
     }
 
     public static function getLocalizedLabel(string $code, ?string $locale = null): string
@@ -135,9 +154,6 @@ class ExchangeRateService
             return 1.0;
         }
 
-        // Fetch rates based on $toCode (1 TO = X FROM), then invert so 1 FROM = (1 / X) TO.
-        // Because most calls convert many currencies into the tenant's single base $toCode,
-        // keying by $toCode hits ONE single cache entry per tenant!
         $ratesFromTo = $this->getRates($toCode);
         if (isset($ratesFromTo[$fromCode]) && $ratesFromTo[$fromCode] > 0) {
             return 1.0 / (float) $ratesFromTo[$fromCode];
@@ -175,7 +191,6 @@ class ExchangeRateService
      */
     protected function fetchLiveRates(string $base): array
     {
-        // Primary: Open ExchangeRate API (supports all 20 currencies including ILS, AED, JOD, EGP, SAR, QAR)
         try {
             $response = Http::timeout(app()->runningUnitTests() ? 1 : 4)
                 ->acceptJson()
@@ -197,7 +212,6 @@ class ExchangeRateService
         } catch (\Throwable) {
         }
 
-        // Secondary: Frankfurter (ECB)
         try {
             $response = Http::timeout(app()->runningUnitTests() ? 1 : 4)
                 ->acceptJson()

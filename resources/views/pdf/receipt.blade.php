@@ -52,7 +52,10 @@
     };
 
     $issueDate = $receipt->created_at ? $receipt->created_at->format('d/m/Y') : now()->format('d/m/Y');
-    $total = $receipt->payments->sum('amount');
+    $fxService = app(\App\Services\ExchangeRateService::class);
+    $total = round($receipt->payments->sum(
+        fn ($p): float => $fxService->convert((float) $p->amount, $p->resolved_currency, $receiptCurrency)
+    ), 2);
 
     $facts = [
         [
@@ -362,7 +365,8 @@
                 @foreach($receipt->payments as $p)
                     @php
                         $paidDate = $p->paid_at ? $p->paid_at->format('d/m/Y') : $issueDate;
-                        $formattedAmt = $currencySymbol . ' ' . number_format((float) $p->amount, 2);
+                        $rowSymbol = $p->currency_symbol;
+                        $formattedAmt = $rowSymbol . ' ' . number_format((float) $p->amount, 2);
                     @endphp
                     <tr>
                         @if($isRtl)

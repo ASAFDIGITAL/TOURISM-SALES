@@ -205,8 +205,9 @@ class TripResource extends Resource
                                 Forms\Components\Section::make(__('ui.initial_payment_section'))
                                     ->description(__('ui.initial_payment_desc'))
                                     ->icon('heroicon-o-banknotes')
-                                    ->visibleOn('create')
-                                    ->visible(fn (): bool => auth()->user()?->hasAgentPermission(\App\Models\User::PERM_MANAGE_PAYMENTS) ?? false)
+                                    ->visible(fn (string $operation, ?Trip $record): bool => $operation === 'create'
+                                        && ! $record?->exists
+                                        && (auth()->user()?->hasAgentPermission(\App\Models\User::PERM_MANAGE_PAYMENTS) ?? false))
                                     ->collapsible()
                                     ->schema([
                                         Forms\Components\Grid::make(4)
@@ -635,20 +636,13 @@ class TripResource extends Resource
                             return $query;
                         }
 
-                        return match ($val) {
-                            'unpaid' => $query
-                                ->where('status', '!=', Trip::STATUS_CANCELLED)
-                                ->where('total_amount', '>', 0)
-                                ->whereRaw('COALESCE((SELECT SUM(amount) FROM payments WHERE payments.trip_id = trips.id), 0) < trips.total_amount'),
-                            'partial' => $query
-                                ->where('status', '!=', Trip::STATUS_CANCELLED)
-                                ->whereRaw('COALESCE((SELECT SUM(amount) FROM payments WHERE payments.trip_id = trips.id), 0) > 0')
-                                ->whereRaw('COALESCE((SELECT SUM(amount) FROM payments WHERE payments.trip_id = trips.id), 0) < trips.total_amount'),
-                            'paid' => $query
-                                ->where('total_amount', '>', 0)
-                                ->whereRaw('COALESCE((SELECT SUM(amount) FROM payments WHERE payments.trip_id = trips.id), 0) >= trips.total_amount'),
-                            default => $query,
-                        };
+                        if (! in_array($val, ['unpaid', 'partial', 'paid'], true)) {
+                            return $query;
+                        }
+
+                        $ids = Trip::matchingPaymentStateIds($query, $val);
+
+                        return $query->whereIn('trips.id', $ids ?: [0]);
                     }),
                 Tables\Filters\SelectFilter::make('currency')
                     ->label(__('ui.trip_currency'))

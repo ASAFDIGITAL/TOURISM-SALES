@@ -1027,4 +1027,8 @@ return [
     'auto_converted_to_currency' => 'מומר אוטומטית ל-:currency לפי שער חליפין חי',
     'download_sales_report_pdf_title' => 'הורדת דוח מכירות (PDF)',
     'download_sales_report_csv_title' => 'הורדת דוח מכירות (Excel / CSV)',
+    'live_exchange_rates_widget_title' => 'שערי חליפין חיים',
+    'base_currency_label' => 'מול מטבע ראשי: :currency',
+    'manage_currencies_btn' => 'ניהול מטבעות',
+    'quick_currency_converter' => 'מחשבון המרה מהיר',
 ];

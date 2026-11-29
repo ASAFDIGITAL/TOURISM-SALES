@@ -95,11 +95,11 @@ class MonthlyTripsWidget extends BaseWidget
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
-                    ->getStateUsing(fn (Trip $record) => $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->paid_amount)
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
-                    ->getStateUsing(fn (Trip $record) => $record->total_amount - $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->balance)
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('status')

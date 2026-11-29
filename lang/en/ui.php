@@ -1027,4 +1027,8 @@ return [
     'auto_converted_to_currency' => 'Auto-converted to :currency at live FX rate',
     'download_sales_report_pdf_title' => 'Download Sales Report (PDF)',
     'download_sales_report_csv_title' => 'Download Sales Report (Excel / CSV)',
+    'live_exchange_rates_widget_title' => 'Live Exchange Rates',
+    'base_currency_label' => 'Against primary currency: :currency',
+    'manage_currencies_btn' => 'Manage Currencies',
+    'quick_currency_converter' => 'Quick Converter',
 ];

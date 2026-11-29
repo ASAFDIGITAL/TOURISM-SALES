@@ -163,13 +163,72 @@ class Trip extends Model
         return self::symbolForCurrency($this->resolved_currency);
     }
 
-    public function getPaidAmountAttribute()
+    /**
+     * Total amount paid toward this trip, automatically converted into the trip's own currency
+     * whenever payments were recorded in different currencies (e.g., ILS + USD + EUR).
+     */
+    public function getPaidAmountAttribute(): float
     {
-        return $this->payments()->sum('amount');
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        if ($payments->isEmpty()) {
+            return 0.0;
+        }
+
+        $tripCurrency = $this->resolved_currency;
+        $fx = app(\App\Services\ExchangeRateService::class);
+        $total = 0.0;
+
+        foreach ($payments as $payment) {
+            $payCurrency = $payment->currency
+                ? strtoupper((string) $payment->currency)
+                : $tripCurrency;
+
+            $total += $fx->convert((float) $payment->amount, $payCurrency, $tripCurrency);
+        }
+
+        return round($total, 2);
     }
 
-    public function getBalanceAttribute()
+    public function getBalanceAttribute(): float
     {
-        return $this->total_amount - $this->paid_amount;
+        return round((float) $this->total_amount - $this->paid_amount, 2);
+    }
+
+    /**
+     * Resolve trip IDs matching a payment state ('unpaid', 'partial', 'paid') using
+     * live FX-converted balances so mixed-currency payments are classified accurately.
+     *
+     * @return array<int>
+     */
+    public static function matchingPaymentStateIds(\Illuminate\Database\Eloquent\Builder $baseQuery, string $state): array
+    {
+        $trips = (clone $baseQuery)
+            ->select(['trips.id', 'trips.tenant_id', 'trips.total_amount', 'trips.currency', 'trips.status'])
+            ->with(['payments:id,trip_id,amount,currency', 'tenant:id,currency'])
+            ->get();
+
+        $ids = [];
+
+        foreach ($trips as $trip) {
+            $total = (float) $trip->total_amount;
+            $paid = $trip->paid_amount;
+            $balance = $trip->balance;
+
+            $matches = match ($state) {
+                'unpaid' => $trip->status !== self::STATUS_CANCELLED && $total > 0 && $balance > 0.009,
+                'partial' => $trip->status !== self::STATUS_CANCELLED && $paid > 0.009 && $balance > 0.009,
+                'paid' => $total > 0 && $balance <= 0.009,
+                default => true,
+            };
+
+            if ($matches) {
+                $ids[] = (int) $trip->id;
+            }
+        }
+
+        return $ids;
     }
 }

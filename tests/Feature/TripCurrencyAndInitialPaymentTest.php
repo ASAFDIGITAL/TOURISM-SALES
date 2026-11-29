@@ -232,5 +232,137 @@ class TripCurrencyAndInitialPaymentTest extends TestCase
             $csvResp = $component->instance()->downloadCsv($lang);
             $this->assertSame(200, $csvResp->getStatusCode());
         }
+
+        // 4. Dashboard displays LiveExchangeRatesWidget with currency icons & quick converter
+        $this->get('/agent')
+            ->assertOk()
+            ->assertSee('EUR')
+            ->assertSee('USD')
+            ->assertSee('AED')
+            ->assertSee('₪4.00');
+    }
+
+    public function test_mixed_currency_payments_convert_into_trip_balance_and_initial_payment_is_hidden_on_edit(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        \Illuminate\Support\Facades\Http::fake([
+            'open.er-api.com/v6/latest/ILS' => \Illuminate\Support\Facades\Http::response([
+                'result' => 'success',
+                'rates' => [
+                    'ILS' => 1.0,
+                    'EUR' => 0.25, // 4 ILS = 1 EUR
+                    'USD' => 0.3125, // 3.2 ILS = 1 USD => 1 USD = 0.8 EUR
+                ],
+            ], 200),
+            'open.er-api.com/v6/latest/USD' => \Illuminate\Support\Facades\Http::response([
+                'result' => 'success',
+                'rates' => [
+                    'USD' => 1.0,
+                    'EUR' => 0.8, // 500 USD = 400 EUR
+                    'ILS' => 3.2,
+                ],
+            ], 200),
+            'open.er-api.com/v6/latest/EUR' => \Illuminate\Support\Facades\Http::response([
+                'result' => 'success',
+                'rates' => [
+                    'EUR' => 1.0,
+                    'ILS' => 4.0,
+                    'USD' => 1.25,
+                ],
+            ], 200),
+        ]);
+
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $tenant = Tenant::create([
+            'name' => 'Multi Pay Tours',
+            'email' => 'multipay@tours.test',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'subscription_type' => 'lifetime',
+            'currency' => 'ILS',
+            'enabled_currencies' => ['ILS', 'EUR', 'USD'],
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'Multi Pay Owner',
+            'email' => 'multipay-owner@tours.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $tenant->id,
+            'language' => 'he',
+        ]);
+
+        $customer = Customer::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Dan Levi',
+        ]);
+
+        // Trip priced at €2,000 EUR
+        $trip = Trip::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'customer_id' => $customer->id,
+            'title' => 'Rome Luxury Trip',
+            'destination' => 'רומא, איטליה',
+            'total_amount' => 2000,
+            'supplier_cost' => 1200,
+            'currency' => 'EUR',
+            'status' => 'confirmed',
+        ]);
+
+        // Payment 1: ₪4,000 ILS (= €1,000 EUR)
+        Payment::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'trip_id' => $trip->id,
+            'amount' => 4000,
+            'currency' => 'ILS',
+            'method' => 'transfer',
+            'paid_at' => now()->toDateString(),
+        ]);
+
+        // Payment 2: $500 USD (= €400 EUR)
+        Payment::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'trip_id' => $trip->id,
+            'amount' => 500,
+            'currency' => 'USD',
+            'method' => 'cash',
+            'paid_at' => now()->toDateString(),
+        ]);
+
+        $trip = $trip->fresh(['payments', 'tenant']);
+
+        // Paid = €1,000 + €400 = €1,400; Remaining balance = €600
+        $this->assertSame(1400.0, $trip->paid_amount);
+        $this->assertSame(600.0, $trip->balance);
+
+        // Even though raw numeric sum (4000 + 500 = 4500) exceeds 2000, FX-aware state still classifies it as unpaid & partial!
+        $unpaidIds = Trip::matchingPaymentStateIds(Trip::withoutGlobalScopes()->where('id', $trip->id), 'unpaid');
+        $partialIds = Trip::matchingPaymentStateIds(Trip::withoutGlobalScopes()->where('id', $trip->id), 'partial');
+        $paidIds = Trip::matchingPaymentStateIds(Trip::withoutGlobalScopes()->where('id', $trip->id), 'paid');
+
+        $this->assertContains($trip->id, $unpaidIds);
+        $this->assertContains($trip->id, $partialIds);
+        $this->assertNotContains($trip->id, $paidIds);
+
+        // Customer Portal shows exact FX-converted totals in EUR
+        $this->get($trip->getPortalUrl())
+            ->assertOk()
+            ->assertSee('€2,000.00')
+            ->assertSee('€1,400.00')
+            ->assertSee('€600.00');
+
+        // Initial payment section is visible on CreateTrip, but HIDDEN on EditTrip once the trip exists
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('agent'));
+
+        Livewire::test(CreateTrip::class)
+            ->assertFormFieldIsVisible('initial_payment_amount');
+
+        Livewire::test(\App\Filament\Agent\Resources\TripResource\Pages\EditTrip::class, ['record' => $trip->getRouteKey()])
+            ->assertFormFieldIsHidden('initial_payment_amount');
     }
 }

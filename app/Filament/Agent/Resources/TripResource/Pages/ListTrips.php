@@ -32,10 +32,8 @@ class ListTrips extends ListRecords
             ->whereDate('start_date', '>=', now()->toDateString())
             ->whereDate('start_date', '<=', now()->addDays(30)->toDateString());
 
-        $unpaidScope = fn (Builder $q): Builder => $q
-            ->where('status', '!=', Trip::STATUS_CANCELLED)
-            ->where('total_amount', '>', 0)
-            ->whereRaw('COALESCE((SELECT SUM(amount) FROM payments WHERE payments.trip_id = trips.id), 0) < trips.total_amount');
+        $unpaidIds = Trip::matchingPaymentStateIds($base(), 'unpaid');
+        $unpaidScope = fn (Builder $q): Builder => $q->whereIn('trips.id', $unpaidIds ?: [0]);
 
         $confirmedScope = fn (Builder $q): Builder => $q->where('status', Trip::STATUS_CONFIRMED);
         $completedScope = fn (Builder $q): Builder => $q->where('status', Trip::STATUS_COMPLETED);

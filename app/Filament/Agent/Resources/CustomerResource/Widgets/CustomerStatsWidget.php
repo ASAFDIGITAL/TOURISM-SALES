@@ -3,6 +3,8 @@
 namespace App\Filament\Agent\Resources\CustomerResource\Widgets;
 
 use App\Models\Customer;
+use App\Models\Trip;
+use App\Services\ExchangeRateService;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
@@ -17,17 +19,23 @@ class CustomerStatsWidget extends BaseWidget
             return [];
         }
 
-        $totalAmount = $this->record->trips()->sum('total_amount');
-        $paidAmount = $this->record->trips->sum(fn ($trip) => $trip->payments->sum('amount'));
-        $balance = $totalAmount - $paidAmount;
+        $currency = strtoupper((string) ($this->record->tenant?->currency ?? 'ILS'));
+        $symbol = Trip::symbolForCurrency($currency);
+        $fx = app(ExchangeRateService::class);
 
-        $currency = $this->record->tenant->currency ?? 'USD';
-        $symbol = match($currency) {
-            'ILS' => '₪',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => '$',
-        };
+        $trips = $this->record->trips()->with(['payments', 'tenant'])->get();
+
+        $totalAmount = round($trips->sum(
+            fn (Trip $trip): float => $fx->convert((float) $trip->total_amount, $trip->resolved_currency, $currency)
+        ), 2);
+
+        $paidAmount = round($trips->sum(function (Trip $trip) use ($fx, $currency): float {
+            return $trip->payments->sum(
+                fn ($payment): float => $fx->convert((float) $payment->amount, $payment->resolved_currency, $currency)
+            );
+        }), 2);
+
+        $balance = round($totalAmount - $paidAmount, 2);
 
         return [
             Stat::make(__('ui.total_amount'), $symbol . ' ' . number_format($totalAmount, 2))

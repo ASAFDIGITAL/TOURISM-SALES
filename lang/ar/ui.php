@@ -1025,4 +1025,8 @@ return [
     'auto_converted_to_currency' => 'محوّل تلقائياً إلى :currency بسعر الصرف المباشر',
     'download_sales_report_pdf_title' => 'تحميل تقرير المبيعات (PDF)',
     'download_sales_report_csv_title' => 'تحميل تقرير المبيعات (Excel / CSV)',
+    'live_exchange_rates_widget_title' => 'أسعار الصرف المباشرة',
+    'base_currency_label' => 'مقابل العملة الرئيسية: :currency',
+    'manage_currencies_btn' => 'إدارة العملات',
+    'quick_currency_converter' => 'محوّل العملات السريع',
 ];

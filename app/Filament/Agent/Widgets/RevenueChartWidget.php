@@ -45,8 +45,51 @@ class RevenueChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        $tenantId = Auth::user()?->getActiveTenantId();
+        $tenant = Auth::user()?->getActiveTenant();
+        $tenantId = $tenant?->id;
+        $baseCurrency = strtoupper((string) ($tenant?->currency ?: 'ILS'));
+        $fx = app(\App\Services\ExchangeRateService::class);
         $monthsCount = (int) ($this->filter ?: 6);
+
+        $rangeStart = now()->startOfMonth()->subMonths($monthsCount - 1)->startOfDay();
+        $rangeEnd = now()->endOfMonth()->endOfDay();
+
+        $paymentsByMonth = [];
+        $tripsByMonth = [];
+
+        if ($tenantId) {
+            $payments = Payment::query()
+                ->where('tenant_id', $tenantId)
+                ->whereBetween('paid_at', [$rangeStart, $rangeEnd])
+                ->with(['trip:id,currency,tenant_id'])
+                ->get(['id', 'trip_id', 'amount', 'currency', 'paid_at']);
+
+            foreach ($payments as $payment) {
+                $key = $payment->paid_at?->format('Y-m');
+                if (! $key) {
+                    continue;
+                }
+                $payCurrency = strtoupper((string) ($payment->currency ?: ($payment->trip?->currency ?: $baseCurrency)));
+                $paymentsByMonth[$key] = ($paymentsByMonth[$key] ?? 0.0)
+                    + $fx->convert((float) $payment->amount, $payCurrency, $baseCurrency);
+            }
+
+            $trips = Trip::query()
+                ->where('tenant_id', $tenantId)
+                ->where('status', '!=', 'cancelled')
+                ->whereBetween('created_at', [$rangeStart, $rangeEnd])
+                ->get(['id', 'total_amount', 'currency', 'created_at']);
+
+            foreach ($trips as $trip) {
+                $key = $trip->created_at?->format('Y-m');
+                if (! $key) {
+                    continue;
+                }
+                $tripCurrency = strtoupper((string) ($trip->currency ?: $baseCurrency));
+                $tripsByMonth[$key] = ($tripsByMonth[$key] ?? 0.0)
+                    + $fx->convert((float) $trip->total_amount, $tripCurrency, $baseCurrency);
+            }
+        }
 
         $labels = [];
         $collected = [];
@@ -54,25 +97,11 @@ class RevenueChartWidget extends ChartWidget
 
         for ($i = $monthsCount - 1; $i >= 0; $i--) {
             $month = now()->startOfMonth()->subMonths($i);
+            $key = $month->format('Y-m');
             $labels[] = $month->format('m/Y');
 
-            $collectedSum = $tenantId
-                ? (float) Payment::where('tenant_id', $tenantId)
-                    ->whereYear('paid_at', $month->year)
-                    ->whereMonth('paid_at', $month->month)
-                    ->sum('amount')
-                : 0.0;
-
-            $bookedSum = $tenantId
-                ? (float) Trip::where('tenant_id', $tenantId)
-                    ->where('status', '!=', 'cancelled')
-                    ->whereYear('created_at', $month->year)
-                    ->whereMonth('created_at', $month->month)
-                    ->sum('total_amount')
-                : 0.0;
-
-            $collected[] = round($collectedSum, 2);
-            $booked[] = round($bookedSum, 2);
+            $collected[] = round((float) ($paymentsByMonth[$key] ?? 0.0), 2);
+            $booked[] = round((float) ($tripsByMonth[$key] ?? 0.0), 2);
         }
 
         return [

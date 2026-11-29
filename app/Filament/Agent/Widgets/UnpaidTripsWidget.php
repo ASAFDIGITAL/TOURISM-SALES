@@ -34,11 +34,17 @@ class UnpaidTripsWidget extends BaseWidget
             default => '$',
         };
 
+        $baseQuery = Trip::query()
+            ->where('tenant_id', Auth::user()->getActiveTenantId())
+            ->where('status', '!=', 'cancelled');
+
+        $unpaidIds = Trip::matchingPaymentStateIds($baseQuery, 'unpaid');
+
         return $table
             ->query(
-                Trip::where('tenant_id', Auth::user()->getActiveTenantId())
-                    ->where('status', '!=', 'cancelled')
-                    ->whereRaw('total_amount > (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payments.trip_id = trips.id)')
+                Trip::query()
+                    ->with(['customer', 'payments', 'tenant'])
+                    ->whereIn('trips.id', $unpaidIds ?: [0])
             )
             ->columns([
                 Tables\Columns\TextColumn::make('customer.name')
@@ -53,11 +59,11 @@ class UnpaidTripsWidget extends BaseWidget
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
-                    ->getStateUsing(fn (Trip $record) => $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->paid_amount)
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
-                    ->getStateUsing(fn (Trip $record) => $record->total_amount - $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->balance)
                     ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color('danger')
                     ->weight('bold'),

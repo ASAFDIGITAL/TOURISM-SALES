@@ -503,9 +503,10 @@ class SalesReports extends Page implements HasTable
             ]);
 
             foreach ($trips as $trip) {
-                $paid = (float) $trip->payments->sum('amount');
+                $paid = $trip->paid_amount;
                 $total = (float) $trip->total_amount;
                 $cost = (float) $trip->supplier_cost;
+                $balance = max(0, round($total - $paid, 2));
                 $methods = $trip->payments->pluck('method')->filter()->unique()
                     ->map(fn ($m) => __("ui.{$m}"))
                     ->implode(' + ');
@@ -522,7 +523,7 @@ class SalesReports extends Page implements HasTable
                     number_format($total - $cost, 2, '.', ''),
                     number_format($paid, 2, '.', ''),
                     $methods,
-                    number_format($total - $paid, 2, '.', ''),
+                    number_format($balance, 2, '.', ''),
                     __("ui.{$trip->status}"),
                 ]);
             }
@@ -651,7 +652,7 @@ class SalesReports extends Page implements HasTable
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
-                    ->getStateUsing(fn (Trip $record) => $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->paid_amount)
                     ->formatStateUsing(fn ($state, Trip $record) => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('payment_methods')
                     ->label(__('ui.method'))
@@ -667,7 +668,7 @@ class SalesReports extends Page implements HasTable
                     ->color('info'),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
-                    ->getStateUsing(fn (Trip $record) => $record->total_amount - $record->payments->sum('amount'))
+                    ->getStateUsing(fn (Trip $record) => $record->balance)
                     ->formatStateUsing(fn ($state, Trip $record) => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('status')

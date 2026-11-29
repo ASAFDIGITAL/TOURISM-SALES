@@ -101,6 +101,20 @@ class PaymentsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('amount')
                     ->label(__('ui.amount'))
                     ->money(fn ($record) => $record->resolved_currency, locale: 'en')
+                    ->description(function ($record): ?string {
+                        $trip = $this->getOwnerRecord();
+                        if (! $trip) {
+                            return null;
+                        }
+                        $payCurr = $record->resolved_currency;
+                        $tripCurr = $trip->resolved_currency;
+                        if ($payCurr === $tripCurr) {
+                            return null;
+                        }
+                        $converted = app(\App\Services\ExchangeRateService::class)->convert((float) $record->amount, $payCurr, $tripCurr);
+
+                        return '≈ ' . $trip->currency_symbol . number_format($converted, 2);
+                    })
                     ->sortable(),
                 Tables\Columns\TextColumn::make('currency')
                     ->label(__('ui.currency'))
