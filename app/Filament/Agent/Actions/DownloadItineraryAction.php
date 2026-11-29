@@ -24,7 +24,12 @@ class DownloadItineraryAction
 
     private static function defaultLanguage(Trip $trip): string
     {
-        $lang = $trip->tenant?->language ?? app()->getLocale();
+        $activeLocale = app()->getLocale();
+        if (in_array($activeLocale, ['he', 'ar', 'en'], true)) {
+            return $activeLocale;
+        }
+
+        $lang = $trip->tenant?->language ?? 'he';
 
         return in_array($lang, ['he', 'ar', 'en'], true) ? $lang : 'he';
     }
@@ -46,12 +51,13 @@ class DownloadItineraryAction
     private static function streamDownload(Trip $trip, ?string $lang)
     {
         $resolvedLang = in_array($lang, ['he', 'ar', 'en'], true) ? $lang : self::defaultLanguage($trip);
-        $content = app(TripDocumentationService::class)->getItineraryPdfContent($trip, $resolvedLang);
-        $safeTitle = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $trip->title ?: 'Trip');
+        $docs = app(TripDocumentationService::class);
+        $content = $docs->getItineraryPdfContent($trip, $resolvedLang);
+        $filename = $docs->buildItineraryFilename($trip, $resolvedLang);
 
         return response()->streamDownload(function () use ($content): void {
             echo $content;
-        }, "{$safeTitle}_Itinerary_{$resolvedLang}.pdf", [
+        }, $filename, [
             'Content-Type' => 'application/pdf',
         ]);
     }

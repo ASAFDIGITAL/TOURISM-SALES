@@ -48,11 +48,11 @@ class TripPortalController extends Controller
         App::setLocale($lang);
 
         $pdf = $docs->getItineraryPdfContent($trip, $lang);
-        $safeTitle = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $trip->title ?: 'Trip');
+        $filename = $docs->buildItineraryFilename($trip, $lang);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $safeTitle . '_Itinerary_' . $lang . '.pdf"',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ]);
     }
 
