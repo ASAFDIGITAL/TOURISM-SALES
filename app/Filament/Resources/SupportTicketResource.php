@@ -135,6 +135,20 @@ class SupportTicketResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __('ui.ticket_category_' . $state))
                     ->color('gray'),
 
+                Tables\Columns\TextColumn::make('language')
+                    ->label(__('ui.ticket_language'))
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'ar' => 'العربية',
+                        'en' => 'English',
+                        default => 'עברית',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'ar' => 'success',
+                        'en' => 'info',
+                        default => 'primary',
+                    }),
+
                 Tables\Columns\TextColumn::make('priority')
                     ->label(__('ui.ticket_priority'))
                     ->badge()

@@ -1,5 +1,5 @@
 <div
-    wire:poll.visible.{{ $isOpen ? '10s' : '90s' }}="pollChat"
+    wire:poll.visible.{{ $isOpen ? '6s' : '15s' }}="pollChat"
     x-data="{
         scrollToBottom() {
             this.$nextTick(() => {
@@ -14,7 +14,7 @@
     <button
         type="button"
         wire:click="toggleOpen"
-        class="ts-support-fab"
+        class="ts-support-fab {{ $this->unreadTotal > 0 ? 'has-unread' : '' }}"
         aria-label="{{ __('ui.support_floating_button') }}"
     >
         <span class="ts-support-fab-icon">
@@ -116,7 +116,7 @@
                         <button
                             type="button"
                             wire:click="openTicket({{ $ticket->id }})"
-                            class="ts-support-ticket-item"
+                            class="ts-support-ticket-item {{ $ticket->agent_unread_count > 0 ? 'has-unread' : '' }}"
                         >
                             <div class="ts-support-ticket-top">
                                 <div style="min-width: 0; flex: 1;">

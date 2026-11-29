@@ -1106,4 +1106,5 @@ return [
     'package_copy_prompt_btn' => 'Copy Prompt',
     'package_prompt_copied' => 'Prompt Copied!',
     'package_ai_prompt_hint' => 'Auto-generated from your package details (destination, price, dates & hotel). Copy and paste into ChatGPT, Gemini, or Midjourney to generate a stunning cover image in seconds.',
+    'ticket_language' => 'Ticket Language',
 ];

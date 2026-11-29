@@ -24,6 +24,9 @@
                         <span class="ts-support-badge ts-badge-waiting_agent">
                             {{ __('ui.ticket_category_' . $this->record->category) }}
                         </span>
+                        <span class="ts-support-badge" style="background: rgba(14, 165, 233, 0.14); color: #0369a1;">
+                            🌐 {{ $this->record->language_label }}
+                        </span>
                     </div>
                     <div class="ts-support-ticket-preview" style="margin-top: 3px;">
                         {{ __('ui.opened_by') }}: {{ $this->record->user?->name ?? '-' }} · {{ $this->record->created_at->format('d/m/Y H:i') }}

@@ -1106,4 +1106,5 @@ return [
     'package_copy_prompt_btn' => 'העתק פרומפט',
     'package_prompt_copied' => 'הפרומפט הועתק!',
     'package_ai_prompt_hint' => 'הפרומפט נבנה אוטומטית מפרטי החבילה (יעד, מחיר, תאריכים ומלון). העתק והדבק ב-ChatGPT, Gemini או Midjourney כדי ליצור תמונה מדהימה תוך שניות.',
+    'ticket_language' => 'שפת הקריאה',
 ];

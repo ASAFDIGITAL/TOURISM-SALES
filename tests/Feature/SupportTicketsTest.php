@@ -68,13 +68,17 @@ class SupportTicketsTest extends TestCase
         $ticket = SupportTicket::first();
         $this->assertNotNull($ticket);
         $this->assertSame($tenant->id, $ticket->tenant_id);
+        $this->assertSame('he', $ticket->language);
         $this->assertSame(SupportTicket::STATUS_OPEN, $ticket->status);
         $this->assertSame(1, $ticket->admin_unread_count);
         $this->assertSame(0, $ticket->agent_unread_count);
-        $this->assertCount(1, $ticket->messages);
+        // Agent initial message + automatic localized welcome acknowledgement
+        $this->assertCount(2, $ticket->messages);
+        $this->assertStringContainsString('תודה שפנית אלינו', $ticket->messages[1]->body);
 
-        // Admin received DB notification
+        // Admin received DB notification with ticket language
         $this->assertSame(1, $admin->notifications()->count());
+        $this->assertStringContainsString('עברית', (string) ($admin->notifications()->first()->data['body'] ?? ''));
 
         // 3. Admin views list & opens chat page
         session()->flush();
@@ -88,6 +92,7 @@ class SupportTicketsTest extends TestCase
         Livewire::actingAs($admin)
             ->test(ViewSupportTicket::class, ['record' => $ticket->getRouteKey()])
             ->assertSee('שלום, לא מצליחה להפיק קבלה לטיול #12')
+            ->assertSee('עברית (HE)')
             ->set('replyBody', 'היי דנה, בדקתי וסידרתי את ההגדרה. נסי עכשיו!')
             ->call('sendReply')
             ->assertHasNoErrors();
@@ -96,17 +101,19 @@ class SupportTicketsTest extends TestCase
         $this->assertSame(0, $ticket->admin_unread_count);
         $this->assertSame(1, $ticket->agent_unread_count);
         $this->assertSame(SupportTicket::STATUS_WAITING_AGENT, $ticket->status);
-        $this->assertCount(2, $ticket->messages);
+        $this->assertCount(3, $ticket->messages);
 
         // Agent received DB notification
         $this->assertSame(1, $agent->notifications()->count());
 
-        // 4. Agent sees unread badge, opens chat (marks read), and sends reply
+        // 4. Agent sees unread pulsing badge on Support FAB, opens chat (marks read), and sends reply
         session()->flush();
         Filament::setCurrentPanel(Filament::getPanel('agent'));
 
         Livewire::actingAs($agent)
             ->test(AgentSupportWidget::class)
+            ->assertSee('ts-support-fab has-unread', false)
+            ->assertSee('ts-support-fab-badge', false)
             ->assertSee('1')
             ->call('openTicket', $ticket->id)
             ->assertSet('view', 'chat')
@@ -119,7 +126,7 @@ class SupportTicketsTest extends TestCase
         $this->assertSame(0, $ticket->agent_unread_count);
         $this->assertSame(1, $ticket->admin_unread_count);
         $this->assertSame(SupportTicket::STATUS_OPEN, $ticket->status);
-        $this->assertCount(3, $ticket->messages);
+        $this->assertCount(4, $ticket->messages);
     }
 
     public function test_agent_cannot_view_or_reply_to_other_tenant_ticket(): void

@@ -26,16 +26,29 @@ class SupportTicketService
         string $category = SupportTicket::CATEGORY_GENERAL,
         string $priority = SupportTicket::PRIORITY_NORMAL,
         string $senderType = SupportMessage::SENDER_AGENT,
+        ?string $language = null,
     ): SupportTicket {
-        [$ticket, $message] = DB::transaction(function () use ($tenant, $creator, $subject, $body, $category, $priority, $senderType) {
+        [$ticket, $message] = DB::transaction(function () use ($tenant, $creator, $subject, $body, $category, $priority, $senderType, $language) {
             $now = now();
             $isFromAdmin = $senderType === SupportMessage::SENDER_ADMIN;
+
+            $resolvedLang = $language;
+            if (! in_array($resolvedLang, ['he', 'ar', 'en'], true)) {
+                $active = app()->getLocale();
+                $resolvedLang = in_array($active, ['he', 'ar', 'en'], true)
+                    ? $active
+                    : ($creator?->language ?: ($tenant->language ?: 'he'));
+            }
+            if (! in_array($resolvedLang, ['he', 'ar', 'en'], true)) {
+                $resolvedLang = 'he';
+            }
 
             $ticket = SupportTicket::create([
                 'tenant_id' => $tenant->id,
                 'user_id' => $creator?->id,
                 'subject' => trim($subject),
                 'category' => $category,
+                'language' => $resolvedLang,
                 'priority' => $priority,
                 'status' => $isFromAdmin ? SupportTicket::STATUS_WAITING_AGENT : SupportTicket::STATUS_OPEN,
                 'admin_unread_count' => $isFromAdmin ? 0 : 1,
@@ -49,6 +62,17 @@ class SupportTicketService
                 'sender_type' => $senderType,
                 'body' => trim($body),
             ]);
+
+            // Auto-post a warm welcome acknowledgement in the agent's language
+            if (! $isFromAdmin) {
+                SupportMessage::create([
+                    'support_ticket_id' => $ticket->id,
+                    'user_id' => null,
+                    'sender_type' => SupportMessage::SENDER_ADMIN,
+                    'body' => SupportTicket::autoReplyText($resolvedLang),
+                    'read_at' => $now,
+                ]);
+            }
 
             return [$ticket, $message];
         });
@@ -160,7 +184,8 @@ class SupportTicketService
             ? __('ui.admin_new_ticket_title', ['tenant' => $tenantName])
             : __('ui.admin_ticket_reply_title', ['tenant' => $tenantName]);
 
-        $body = $ticket->subject . ' — ' . $snippet;
+        $langLabel = $ticket->language_label;
+        $body = "[{$langLabel}] " . $ticket->subject . ' — ' . $snippet;
 
         $ticketUrl = null;
         try {
@@ -206,6 +231,7 @@ class SupportTicketService
                 badge: __('ui.admin_alert_badge_support'),
                 details: [
                     __('ui.agency_name') => $tenantName,
+                    __('ui.ticket_language') => $langLabel,
                     __('ui.subject') => $ticket->subject,
                     __('ui.phone') => $ticket->tenant?->phone ?? '',
                     __('ui.email') => $ticket->tenant?->email ?? '',

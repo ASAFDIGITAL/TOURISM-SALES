@@ -32,6 +32,7 @@ class SupportTicket extends Model
         'user_id',
         'subject',
         'category',
+        'language',
         'priority',
         'status',
         'admin_unread_count',
@@ -70,6 +71,24 @@ class SupportTicket extends Model
     public function isClosed(): bool
     {
         return $this->status === self::STATUS_CLOSED;
+    }
+
+    public function getLanguageLabelAttribute(): string
+    {
+        return match ($this->language) {
+            'ar' => 'العربية (AR)',
+            'en' => 'English (EN)',
+            default => 'עברית (HE)',
+        };
+    }
+
+    public static function autoReplyText(?string $lang): string
+    {
+        return match ($lang) {
+            'ar' => 'شكراً لتواصلك معنا! استلمنا طلبك وسيرد عليك فريق الدعم الفني فوراً.',
+            'en' => 'Thank you for contacting us! We received your ticket and our support team will reply shortly.',
+            default => 'תודה שפנית אלינו! קיבלנו את הקריאה שלך ונציג מצוות התמיכה ישיב לך מיד.',
+        };
     }
 
     /**

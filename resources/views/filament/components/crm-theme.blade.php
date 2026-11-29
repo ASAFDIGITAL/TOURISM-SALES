@@ -259,27 +259,53 @@
         flex-shrink: 0;
     }
 
+    @keyframes ts-support-badge-pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.72);
+            transform: scale(1);
+        }
+        70% {
+            box-shadow: 0 0 0 10px rgba(225, 29, 72, 0);
+            transform: scale(1.06);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
+            transform: scale(1);
+        }
+    }
+
+    .ts-support-fab.has-unread {
+        border-color: #f59e0b;
+        box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.5), 0 0 0 2px rgba(245, 158, 11, 0.45);
+    }
+
     .ts-support-fab-badge {
         position: absolute;
-        top: -6px;
-        right: -4px;
-        min-width: 22px;
-        height: 22px;
-        padding: 0 6px;
+        top: -8px;
+        right: -6px;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
         border-radius: 9999px;
         background: #e11d48;
         color: #ffffff;
-        font-size: 0.72rem;
+        font-size: 0.78rem;
         font-weight: 800;
+        line-height: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         border: 2px solid #ffffff;
-        box-shadow: 0 2px 6px rgba(225, 29, 72, 0.45);
+        animation: ts-support-badge-pulse 1.8s infinite;
     }
 
     html.dark .ts-support-fab-badge {
         border-color: #0f172a;
+    }
+
+    .ts-support-ticket-item.has-unread {
+        background: rgba(245, 158, 11, 0.08);
+        border-inline-start: 3px solid #e11d48;
     }
 
     .ts-support-drawer {
