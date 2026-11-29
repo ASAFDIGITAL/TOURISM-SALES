@@ -207,39 +207,8 @@
         </div>
 
         @php
-            $currencyBreakdown = $this->getCurrencyBreakdown();
             $methodBreakdown = $this->getPaymentMethodBreakdown();
         @endphp
-
-        <x-filament::section>
-            <x-slot name="heading">{{ __('ui.breakdown_by_currency') }}</x-slot>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
-                @foreach ($currencyBreakdown as $cb)
-                    @php $isCurrSelected = $currencyFilter === $cb['code']; @endphp
-                    <button
-                        type="button"
-                        wire:click="setCurrencyFilter('{{ $cb['code'] }}')"
-                        style="text-align: start; padding: 13px 15px; border-radius: 12px; cursor: pointer; transition: all 0.15s ease; border: {{ $isCurrSelected ? '2px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.28)' }}; background: {{ $isCurrSelected ? 'rgba(245, 158, 11, 0.12)' : 'rgba(148, 163, 184, 0.06)' }};"
-                    >
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                            <span style="font-size: 0.82rem; font-weight: 800; color: #f59e0b;">{{ $cb['label'] }}</span>
-                            <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">{{ $cb['trips_count'] }} {{ __('ui.trips') }}</span>
-                        </div>
-                        <div style="font-size: 1.2rem; font-weight: 800; margin-top: 5px; font-variant-numeric: tabular-nums;" dir="ltr">{{ $cb['sales'] }}</div>
-                        @if ($cb['converted_sales'])
-                            <div style="font-size: 0.74rem; color: #059669; font-weight: 700; margin-top: 2px;" dir="ltr">
-                                {{ $cb['converted_sales'] }} · {{ $cb['rate_label'] }}
-                            </div>
-                        @endif
-                        <div style="font-size: 0.75rem; color: #64748b; margin-top: 5px; display: flex; flex-direction: column; gap: 2px;">
-                            <span>{{ __('ui.total_collected') }}: <strong style="color: #10b981;" dir="ltr">{{ $cb['collected'] }}</strong></span>
-                            <span>{{ __('ui.net_profit') }}: <strong style="color: {{ $cb['profit_raw'] >= 0 ? '#059669' : '#e11d48' }};" dir="ltr">{{ $cb['profit'] }}</strong></span>
-                            <span>{{ __('ui.balance') }}: <strong dir="ltr">{{ $cb['balance'] }}</strong></span>
-                        </div>
-                    </button>
-                @endforeach
-            </div>
-        </x-filament::section>
 
         <x-filament::section>
             <x-slot name="heading">{{ __('ui.breakdown_by_payment_method') }}</x-slot>
