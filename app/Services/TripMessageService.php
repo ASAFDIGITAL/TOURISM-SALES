@@ -168,6 +168,8 @@ class TripMessageService
         $tenantName = $trip->tenant?->name ?? '';
         $tenantPhone = $trip->tenant?->phone ?? '';
         $dateRange = $this->formatDateRange($trip);
+        $aviation = app(AviationDirectoryService::class);
+        $localizedDest = $trip->destination ? $aviation->localizeDestination($trip->destination, $locale) : null;
 
         $flights = is_array($trip->flights) ? $trip->flights : [];
         $hotels = is_array($trip->hotels) ? $trip->hotels : [];
@@ -182,41 +184,14 @@ class TripMessageService
                 '',
                 "*الرحلة:* {$trip->title}",
             ];
-            if ($trip->destination) {
-                $lines[] = "*الوجهة:* {$trip->destination}";
+            if ($localizedDest) {
+                $lines[] = "*الوجهة:* {$localizedDest}";
             }
             if ($dateRange !== '') {
                 $lines[] = "*التواريخ:* {$dateRange}";
             }
-            if (count($flights) > 0) {
-                $lines[] = '';
-                $lines[] = '*الرحلات الجوية:*';
-                foreach ($flights as $flight) {
-                    $typeLabel = match ($flight['type'] ?? 'outbound') {
-                        'return' => 'عودة',
-                        'connection' => 'ترانزيت',
-                        default => 'ذهاب',
-                    };
-                    $dep = !empty($flight['departure_time']) ? Carbon::parse($flight['departure_time'])->format('d/m/Y H:i') : '';
-                    $route = (!empty($flight['from_airport']) || !empty($flight['to_airport']))
-                        ? trim(($flight['from_airport'] ?? '') . ' -> ' . ($flight['to_airport'] ?? ''), ' ->')
-                        : null;
-                    $parts = array_filter([$typeLabel, $route, $flight['airline'] ?? null, $flight['flight_number'] ?? null, $dep]);
-                    $lines[] = '- ' . implode(' | ', $parts);
-                }
-            }
-            if (count($hotels) > 0) {
-                $lines[] = '';
-                $lines[] = '*الفنادق:*';
-                foreach ($hotels as $hotel) {
-                    $from = !empty($hotel['from']) ? Carbon::parse($hotel['from'])->format('d/m/Y') : '';
-                    $until = !empty($hotel['until']) ? Carbon::parse($hotel['until'])->format('d/m/Y') : '';
-                    $dates = ($from && $until) ? "{$from} - {$until}" : ($from ?: $until);
-                    $rooms = !empty($hotel['rooms']) ? "{$hotel['rooms']} غرف" : '';
-                    $parts = array_filter([$hotel['name'] ?? null, $dates, $rooms]);
-                    $lines[] = '- ' . implode(' | ', $parts);
-                }
-            }
+            $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+            $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
             if (count($passengers) > 0) {
                 $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
                 if (count($names) > 0) {
@@ -244,37 +219,14 @@ class TripMessageService
                 '',
                 "*Trip:* {$trip->title}",
             ];
-            if ($trip->destination) {
-                $lines[] = "*Destination:* {$trip->destination}";
+            if ($localizedDest) {
+                $lines[] = "*Destination:* {$localizedDest}";
             }
             if ($dateRange !== '') {
                 $lines[] = "*Dates:* {$dateRange}";
             }
-            if (count($flights) > 0) {
-                $lines[] = '';
-                $lines[] = '*Flights:*';
-                foreach ($flights as $flight) {
-                    $typeLabel = ucfirst($flight['type'] ?? 'outbound');
-                    $dep = !empty($flight['departure_time']) ? Carbon::parse($flight['departure_time'])->format('d/m/Y H:i') : '';
-                    $route = (!empty($flight['from_airport']) || !empty($flight['to_airport']))
-                        ? trim(($flight['from_airport'] ?? '') . ' -> ' . ($flight['to_airport'] ?? ''), ' ->')
-                        : null;
-                    $parts = array_filter([$typeLabel, $route, $flight['airline'] ?? null, $flight['flight_number'] ?? null, $dep]);
-                    $lines[] = '- ' . implode(' | ', $parts);
-                }
-            }
-            if (count($hotels) > 0) {
-                $lines[] = '';
-                $lines[] = '*Hotels:*';
-                foreach ($hotels as $hotel) {
-                    $from = !empty($hotel['from']) ? Carbon::parse($hotel['from'])->format('d/m/Y') : '';
-                    $until = !empty($hotel['until']) ? Carbon::parse($hotel['until'])->format('d/m/Y') : '';
-                    $dates = ($from && $until) ? "{$from} - {$until}" : ($from ?: $until);
-                    $rooms = !empty($hotel['rooms']) ? "{$hotel['rooms']} rooms" : '';
-                    $parts = array_filter([$hotel['name'] ?? null, $dates, $rooms]);
-                    $lines[] = '- ' . implode(' | ', $parts);
-                }
-            }
+            $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+            $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
             if (count($passengers) > 0) {
                 $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
                 if (count($names) > 0) {
@@ -302,41 +254,14 @@ class TripMessageService
             '',
             "*טיול:* {$trip->title}",
         ];
-        if ($trip->destination) {
-            $lines[] = "*יעד:* {$trip->destination}";
+        if ($localizedDest) {
+            $lines[] = "*יעד:* {$localizedDest}";
         }
         if ($dateRange !== '') {
             $lines[] = "*תאריכים:* {$dateRange}";
         }
-        if (count($flights) > 0) {
-            $lines[] = '';
-            $lines[] = '*טיסות:*';
-            foreach ($flights as $flight) {
-                $typeLabel = match ($flight['type'] ?? 'outbound') {
-                    'return' => 'חזור',
-                    'connection' => 'קונקשין',
-                    default => 'הלוך',
-                };
-                $dep = !empty($flight['departure_time']) ? Carbon::parse($flight['departure_time'])->format('d/m/Y H:i') : '';
-                $route = (!empty($flight['from_airport']) || !empty($flight['to_airport']))
-                    ? trim(($flight['from_airport'] ?? '') . ' -> ' . ($flight['to_airport'] ?? ''), ' ->')
-                    : null;
-                $parts = array_filter([$typeLabel, $route, $flight['airline'] ?? null, $flight['flight_number'] ?? null, $dep]);
-                $lines[] = '- ' . implode(' | ', $parts);
-            }
-        }
-        if (count($hotels) > 0) {
-            $lines[] = '';
-            $lines[] = '*בתי מלון:*';
-            foreach ($hotels as $hotel) {
-                $from = !empty($hotel['from']) ? Carbon::parse($hotel['from'])->format('d/m/Y') : '';
-                $until = !empty($hotel['until']) ? Carbon::parse($hotel['until'])->format('d/m/Y') : '';
-                $dates = ($from && $until) ? "{$from} - {$until}" : ($from ?: $until);
-                $rooms = !empty($hotel['rooms']) ? "{$hotel['rooms']} חדרים" : '';
-                $parts = array_filter([$hotel['name'] ?? null, $dates, $rooms]);
-                $lines[] = '- ' . implode(' | ', $parts);
-            }
-        }
+        $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+        $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
         if (count($passengers) > 0) {
             $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
             if (count($names) > 0) {
@@ -445,32 +370,39 @@ class TripMessageService
         $customerName = $trip->customer?->name ?? '';
         $tenantName = $trip->tenant?->name ?? '';
         $tenantPhone = $trip->tenant?->phone ?? '';
-        $startDate = $trip->start_date?->format('d/m/Y');
+        $dateRange = $this->formatDateRange($trip);
+        $aviation = app(AviationDirectoryService::class);
+        $localizedDest = $trip->destination ? $aviation->localizeDestination($trip->destination, $locale) : null;
         $flights = is_array($trip->flights) ? $trip->flights : [];
-        $firstFlight = $flights[0] ?? null;
+        $hotels = is_array($trip->hotels) ? $trip->hotels : [];
+        $passengers = is_array($trip->passengers) ? $trip->passengers : [];
 
         if ($locale === 'ar') {
             $subject = "تذكير قبل السفر: {$trip->title}";
             $lines = [
                 $customerName ? "مرحباً {$customerName}،" : 'مرحباً،',
-                'رحلتك تقترب! إليك بعض التذكيرات المهمة قبل السفر:',
+                'رحلتك تقترب! إليك جميع تفاصيل رحلتك والتذكيرات المهمة قبل السفر:',
                 '',
-                "*الرحلة:* {$trip->title}" . ($trip->destination ? " - {$trip->destination}" : ''),
+                "*الرحلة:* {$trip->title}" . ($localizedDest ? " — {$localizedDest}" : ''),
             ];
-            if ($startDate) {
-                $lines[] = "*تاريخ المغادرة:* {$startDate}";
+            if ($dateRange !== '') {
+                $lines[] = "*تواريخ السفر:* {$dateRange}";
             }
-            if ($firstFlight) {
-                $dep = !empty($firstFlight['departure_time']) ? Carbon::parse($firstFlight['departure_time'])->format('d/m/Y H:i') : '';
-                $parts = array_filter([$firstFlight['airline'] ?? null, $firstFlight['flight_number'] ?? null, $dep]);
-                if (count($parts) > 0) {
-                    $lines[] = '*تفاصيل الرحلة الأولى:* ' . implode(' | ', $parts);
+            $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+            $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
+            if (count($passengers) > 0) {
+                $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
+                if (count($names) > 0) {
+                    $lines[] = '';
+                    $lines[] = '*المسافرون (' . count($names) . '):* ' . implode('، ', $names);
                 }
             }
             $lines[] = '';
+            $lines[] = '*تذكيرات مهمة:*';
             $lines[] = '- يرجى التأكد من صلاحية جواز السفر ووثائق السفر.';
             $lines[] = '- يوصى بالوصول إلى المطار قبل 3 ساعات على الأقل من موعد الإقلاع.';
             $lines[] = '';
+            $lines[] = '*رابط تفاصيل الرحلة والمستندات:* ' . $trip->getPortalUrl();
             $lines[] = 'نتمنى لك سفراً آمناً ورحلة ممتعة!';
             $lines[] = trim($tenantName . ($tenantPhone ? " | {$tenantPhone}" : ''));
 
@@ -481,24 +413,28 @@ class TripMessageService
             $subject = "Pre-Trip Reminder: {$trip->title}";
             $lines = [
                 $customerName ? "Hello {$customerName}," : 'Hello,',
-                'Your trip is coming up soon! Here are a few important reminders:',
+                'Your trip is coming up soon! Here are your full trip details and reminders:',
                 '',
-                "*Trip:* {$trip->title}" . ($trip->destination ? " - {$trip->destination}" : ''),
+                "*Trip:* {$trip->title}" . ($localizedDest ? " — {$localizedDest}" : ''),
             ];
-            if ($startDate) {
-                $lines[] = "*Departure Date:* {$startDate}";
+            if ($dateRange !== '') {
+                $lines[] = "*Travel Dates:* {$dateRange}";
             }
-            if ($firstFlight) {
-                $dep = !empty($firstFlight['departure_time']) ? Carbon::parse($firstFlight['departure_time'])->format('d/m/Y H:i') : '';
-                $parts = array_filter([$firstFlight['airline'] ?? null, $firstFlight['flight_number'] ?? null, $dep]);
-                if (count($parts) > 0) {
-                    $lines[] = '*First Flight:* ' . implode(' | ', $parts);
+            $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+            $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
+            if (count($passengers) > 0) {
+                $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
+                if (count($names) > 0) {
+                    $lines[] = '';
+                    $lines[] = '*Passengers (' . count($names) . '):* ' . implode(', ', $names);
                 }
             }
             $lines[] = '';
+            $lines[] = '*Important Reminders:*';
             $lines[] = '- Please double-check your passport validity and travel documents.';
             $lines[] = '- Please arrive at the airport at least 3 hours before departure.';
             $lines[] = '';
+            $lines[] = '*Trip Portal & Documents:* ' . $trip->getPortalUrl();
             $lines[] = 'Wishing you a safe and wonderful journey!';
             $lines[] = trim($tenantName . ($tenantPhone ? " | {$tenantPhone}" : ''));
 
@@ -509,28 +445,146 @@ class TripMessageService
         $subject = "תזכורת לפני טיסה: {$trip->title}";
         $lines = [
             $customerName ? "שלום {$customerName}," : 'שלום,',
-            'הטיול שלך ממש מתקרב! הנה כמה תזכורות חשובות לפני היציאה:',
+            'הטיול שלך ממש מתקרב! להלן כל פרטי הטיסה, המלון ותזכורות חשובות לפני היציאה:',
             '',
-            "*טיול:* {$trip->title}" . ($trip->destination ? " - {$trip->destination}" : ''),
+            "*טיול:* {$trip->title}" . ($localizedDest ? " — {$localizedDest}" : ''),
         ];
-        if ($startDate) {
-            $lines[] = "*תאריך יציאה:* {$startDate}";
+        if ($dateRange !== '') {
+            $lines[] = "*תאריכי הנסיעה:* {$dateRange}";
         }
-        if ($firstFlight) {
-            $dep = !empty($firstFlight['departure_time']) ? Carbon::parse($firstFlight['departure_time'])->format('d/m/Y H:i') : '';
-            $parts = array_filter([$firstFlight['airline'] ?? null, $firstFlight['flight_number'] ?? null, $dep]);
-            if (count($parts) > 0) {
-                $lines[] = '*פרטי טיסה ראשונה:* ' . implode(' | ', $parts);
+        $lines = array_merge($lines, $this->formatFlightsBlock($flights, $locale));
+        $lines = array_merge($lines, $this->formatHotelsBlock($hotels, $locale));
+        if (count($passengers) > 0) {
+            $names = array_filter(array_map(fn ($p) => $p['name'] ?? null, $passengers));
+            if (count($names) > 0) {
+                $lines[] = '';
+                $lines[] = '*נוסעים (' . count($names) . '):* ' . implode(', ', $names);
             }
         }
         $lines[] = '';
+        $lines[] = '*תזכורות חשובות:*';
         $lines[] = '- נא לוודא שדרכונים ומסמכי הנסיעה בתוקף ובתיק.';
         $lines[] = '- מומלץ להגיע לשדה התעופה לפחות 3 שעות לפני ההמראה.';
         $lines[] = '';
+        $lines[] = '*לצפייה בפרטי הטיול ומסמכי הנסיעה:* ' . $trip->getPortalUrl();
         $lines[] = 'טיסה נעימה וחופשה מושלמת!';
         $lines[] = trim($tenantName . ($tenantPhone ? " | {$tenantPhone}" : ''));
 
         return ['subject' => $subject, 'body' => implode("\n", $lines)];
+    }
+
+    /**
+     * Format all flights (outbound, return, connection) with localized airports, airline, flight number & times.
+     *
+     * @param  array<int, array<string, mixed>>  $flights
+     * @return array<int, string>
+     */
+    private function formatFlightsBlock(array $flights, string $locale): array
+    {
+        if (count($flights) === 0) {
+            return [];
+        }
+
+        $aviation = app(AviationDirectoryService::class);
+        $heading = match ($locale) {
+            'ar' => '✈️ *الرحلات الجوية:*',
+            'en' => '✈️ *Flights:*',
+            default => '✈️ *פרטי הטיסות:*',
+        };
+
+        $lines = ['', $heading];
+
+        foreach ($flights as $flight) {
+            $type = $flight['type'] ?? 'outbound';
+            $typeLabel = match ($locale) {
+                'ar' => match ($type) {
+                    'return' => 'عودة',
+                    'connection' => 'ترانزيت',
+                    default => 'ذهاب',
+                },
+                'en' => ucfirst((string) $type),
+                default => match ($type) {
+                    'return' => 'חזור',
+                    'connection' => 'קונקשן',
+                    default => 'הלוך',
+                },
+            };
+
+            $fromAp = ! empty($flight['from_airport']) ? $aviation->localizeAirport((string) $flight['from_airport'], $locale) : '';
+            $toAp = ! empty($flight['to_airport']) ? $aviation->localizeAirport((string) $flight['to_airport'], $locale) : '';
+            $route = ($fromAp !== '' || $toAp !== '') ? trim("{$fromAp} ➔ {$toAp}", ' ➔') : null;
+
+            $dep = ! empty($flight['departure_time']) ? Carbon::parse($flight['departure_time'])->format('d/m/Y H:i') : '';
+            $arr = ! empty($flight['arrival_time']) ? Carbon::parse($flight['arrival_time'])->format('d/m/Y H:i') : '';
+            $times = ($dep && $arr) ? "{$dep} – {$arr}" : ($dep ?: $arr);
+
+            $parts = array_filter([
+                "*{$typeLabel}*",
+                $route,
+                $flight['airline'] ?? null,
+                $flight['flight_number'] ?? null,
+                $times,
+            ]);
+
+            if (count($parts) > 0) {
+                $lines[] = '- ' . implode(' | ', $parts);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Format all hotels & apartments with stay type, name, address, dates, and rooms.
+     *
+     * @param  array<int, array<string, mixed>>  $hotels
+     * @return array<int, string>
+     */
+    private function formatHotelsBlock(array $hotels, string $locale): array
+    {
+        if (count($hotels) === 0) {
+            return [];
+        }
+
+        $heading = match ($locale) {
+            'ar' => '🏨 *الإقامة والفنادق:*',
+            'en' => '🏨 *Accommodation & Hotels:*',
+            default => '🏨 *מלון / דירת נופש:*',
+        };
+
+        $lines = ['', $heading];
+
+        foreach ($hotels as $hotel) {
+            $isApt = ($hotel['type'] ?? 'hotel') === 'apartment';
+            $stayType = match ($locale) {
+                'ar' => $isApt ? 'شقة سياحية' : 'فندق',
+                'en' => $isApt ? 'Apartment' : 'Hotel',
+                default => $isApt ? 'דירת נופש' : 'מלון',
+            };
+
+            $from = ! empty($hotel['from']) ? Carbon::parse($hotel['from'])->format('d/m/Y') : '';
+            $until = ! empty($hotel['until']) ? Carbon::parse($hotel['until'])->format('d/m/Y') : '';
+            $dates = ($from && $until) ? "{$from} - {$until}" : ($from ?: $until);
+
+            $rooms = '';
+            if (! empty($hotel['rooms'])) {
+                $rooms = match ($locale) {
+                    'ar' => "{$hotel['rooms']} غرف",
+                    'en' => "{$hotel['rooms']} rooms",
+                    default => "{$hotel['rooms']} חדרים",
+                };
+            }
+
+            $name = ! empty($hotel['name']) ? "*{$hotel['name']}* ({$stayType})" : null;
+            $address = ! empty($hotel['address']) ? "📍 {$hotel['address']}" : null;
+
+            $parts = array_filter([$name, $address, $dates, $rooms]);
+            if (count($parts) > 0) {
+                $lines[] = '- ' . implode(' | ', $parts);
+            }
+        }
+
+        return $lines;
     }
 
     /**
@@ -572,11 +626,6 @@ class TripMessageService
 
     private function currencySymbol(string $currency): string
     {
-        return match ($currency) {
-            'ILS' => '₪',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => '$',
-        };
+        return ExchangeRateService::getSymbol($currency);
     }
 }
