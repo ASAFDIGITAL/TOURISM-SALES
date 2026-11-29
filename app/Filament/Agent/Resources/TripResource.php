@@ -85,8 +85,17 @@ class TripResource extends Resource
                                             $pkg->id => "{$pkg->title} — {$pkg->formatted_price}" . ($pkg->destination ? " ({$pkg->destination})" : ''),
                                         ])
                                         ->all())
-                                    ->visible(fn (string $operation): bool => $operation === 'create'
-                                        && TravelPackage::query()->where('is_active', true)->exists())
+                                    ->visible(function (string $operation): bool {
+                                        if ($operation !== 'create') {
+                                            return false;
+                                        }
+
+                                        try {
+                                            return TravelPackage::query()->where('is_active', true)->exists();
+                                        } catch (\Throwable) {
+                                            return false;
+                                        }
+                                    })
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set): void {
                                         if (blank($state)) {

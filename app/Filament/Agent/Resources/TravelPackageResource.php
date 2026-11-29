@@ -50,12 +50,16 @@ class TravelPackageResource extends Resource
             return null;
         }
 
-        $newLeads = PackageLead::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->where('status', PackageLead::STATUS_NEW)
-            ->count();
+        try {
+            $newLeads = PackageLead::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('status', PackageLead::STATUS_NEW)
+                ->count();
 
-        return $newLeads > 0 ? (string) $newLeads : null;
+            return $newLeads > 0 ? (string) $newLeads : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public static function getNavigationBadgeColor(): ?string
