@@ -413,19 +413,25 @@ class SalesReports extends Page implements HasTable
         }
 
         $totalSales = 0.0;
+        $totalSupplierCost = 0.0;
         $totalBalance = 0.0;
         foreach ($trips as $t) {
             $tc = $t->resolved_currency;
             $s = $fx->convert((float) $t->total_amount, $tc, $target);
+            $cost = $fx->convert((float) ($t->supplier_cost ?? 0), $tc, $target);
             $paid = 0.0;
             foreach ($t->payments as $p) {
                 $paid += $fx->convert((float) $p->amount, $p->resolved_currency, $target);
             }
             $totalSales += $s;
+            $totalSupplierCost += $cost;
             $totalBalance += max(0, round($s - $paid, 2));
         }
 
+        $netProfit = round($totalSales - $totalSupplierCost, 2);
+        $profitMargin = $totalSales > 0 ? round(($netProfit / $totalSales) * 100, 1) : 0.0;
         $tripsCount = $trips->count();
+        $methodBreakdown = $this->getPaymentMethodBreakdown();
 
         $content = Pdf::loadView('pdf.sales-report', [
             'tenant' => $tenant,
@@ -434,8 +440,12 @@ class SalesReports extends Page implements HasTable
             'toDate' => $this->toDate,
             'totalRevenue' => $totalRevenue,
             'totalSales' => $totalSales,
+            'totalSupplierCost' => $totalSupplierCost,
+            'netProfit' => $netProfit,
+            'profitMargin' => $profitMargin,
             'totalBalance' => $totalBalance,
             'tripsCount' => $tripsCount,
+            'methodBreakdown' => $methodBreakdown,
             'overrideLang' => $overrideLang,
             'reportCurrency' => $target,
         ])
