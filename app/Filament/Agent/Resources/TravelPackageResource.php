@@ -162,6 +162,19 @@ class TravelPackageResource extends Resource
                                             ->live()
                                             ->required(),
 
+                                        Forms\Components\Select::make('language')
+                                            ->label(__('ui.package_default_language'))
+                                            ->helperText(__('ui.package_default_language_helper'))
+                                            ->options([
+                                                'he' => 'עברית (Hebrew)',
+                                                'ar' => 'العربية (Arabic)',
+                                                'en' => 'English',
+                                            ])
+                                            ->default(fn (): string => in_array(app()->getLocale(), ['he', 'ar', 'en'], true)
+                                                ? app()->getLocale()
+                                                : (auth()->user()?->getActiveTenant()?->language ?? 'he'))
+                                            ->required(),
+
                                         Forms\Components\TextInput::make('price')
                                             ->label(__('ui.package_price'))
                                             ->numeric()
@@ -454,7 +467,7 @@ class TravelPackageResource extends Resource
             ->columns([
                 Tables\Columns\ImageColumn::make('image_path')
                     ->label('')
-                    ->disk('public')
+                    ->getStateUsing(fn (TravelPackage $record): ?string => $record->getImageUrl())
                     ->square()
                     ->size(52)
                     ->defaultImageUrl(asset('images/logo-dark.png')),
@@ -515,8 +528,11 @@ class TravelPackageResource extends Resource
                     ->icon('heroicon-o-chat-bubble-left-right')
                     ->color('success')
                     ->url(function (TravelPackage $record): string {
+                        $lang = in_array($record->language, ['he', 'ar', 'en'], true)
+                            ? $record->language
+                            : app()->getLocale();
                         $dest = $record->destination
-                            ? app(AviationDirectoryService::class)->localizeDestination($record->destination, app()->getLocale())
+                            ? app(AviationDirectoryService::class)->localizeDestination($record->destination, $lang)
                             : '';
                         $dates = ($record->start_date && $record->end_date)
                             ? $record->start_date->format('d/m/Y') . ' - ' . $record->end_date->format('d/m/Y')
@@ -527,7 +543,7 @@ class TravelPackageResource extends Resource
                             $dates ? "📅 {$dates}" : null,
                             "💰 {$record->formatted_price}" . ($record->price_note ? " ({$record->price_note})" : ''),
                             '',
-                            __('ui.package_whatsapp_share_cta') . ':',
+                            __('ui.package_whatsapp_share_cta', [], $lang) . ':',
                             $record->getPublicUrl(),
                         ]);
 

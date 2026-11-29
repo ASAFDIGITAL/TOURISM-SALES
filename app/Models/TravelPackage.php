@@ -27,6 +27,7 @@ class TravelPackage extends Model
         'nights',
         'price',
         'currency',
+        'language',
         'price_note',
         'supplier_name',
         'supplier_cost',
@@ -70,6 +71,12 @@ class TravelPackage extends Model
             }
             if (empty($package->currency)) {
                 $package->currency = $package->tenant?->currency ?: 'ILS';
+            }
+            if (empty($package->language)) {
+                $lang = app()->getLocale();
+                $package->language = in_array($lang, ['he', 'ar', 'en'], true)
+                    ? $lang
+                    : ($package->tenant?->language ?: 'he');
             }
             if ($package->nights === null && $package->start_date && $package->end_date) {
                 $diff = (int) $package->start_date->diffInDays($package->end_date, false);
@@ -119,11 +126,7 @@ class TravelPackage extends Model
             return $this->image_path;
         }
 
-        if (Storage::disk('public')->exists($this->image_path)) {
-            return Storage::disk('public')->url($this->image_path);
-        }
-
-        return asset('storage/' . ltrim($this->image_path, '/'));
+        return route('package.public.image', ['token' => $this->getOrCreatePublicToken()]);
     }
 
     public function getResolvedCurrencyAttribute(): string

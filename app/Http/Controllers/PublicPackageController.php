@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PublicPackageController extends Controller
 {
@@ -29,6 +30,32 @@ class PublicPackageController extends Controller
             'tenant' => $package->tenant,
             'locale' => $locale,
         ]);
+    }
+
+    public function image(string $token): BinaryFileResponse
+    {
+        $package = TravelPackage::withoutGlobalScopes()
+            ->where('public_token', $token)
+            ->firstOrFail();
+
+        $path = ltrim((string) $package->image_path, '/');
+        abort_if($path === '' || str_contains($path, '..'), 404);
+
+        $candidates = [
+            storage_path('app/public/' . $path),
+            storage_path('app/private/' . $path),
+            public_path('storage/' . $path),
+        ];
+
+        foreach ($candidates as $fullPath) {
+            if (is_file($fullPath)) {
+                return response()->file($fullPath, [
+                    'Cache-Control' => 'public, max-age=86400',
+                ]);
+            }
+        }
+
+        abort(404);
     }
 
     public function register(Request $request, string $token, WebPushService $webPush): RedirectResponse
@@ -77,6 +104,11 @@ class PublicPackageController extends Controller
         $requested = (string) $request->query('lang', '');
         if (in_array($requested, ['he', 'ar', 'en'], true)) {
             return $requested;
+        }
+
+        $packageLang = (string) ($package->language ?? '');
+        if (in_array($packageLang, ['he', 'ar', 'en'], true)) {
+            return $packageLang;
         }
 
         $tenantLang = (string) ($package->tenant?->language ?? 'he');

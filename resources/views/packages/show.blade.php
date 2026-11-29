@@ -63,48 +63,9 @@
             line-height: 1.6;
             padding-bottom: 84px;
         }
-        .wrap { max-width: 1040px; margin: 0 auto; padding: 0 18px; }
-        .topbar {
-            background: #0f172a;
-            color: #ffffff;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 14px 0;
-        }
-        .topbar-inner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        .agency-brand { display: flex; align-items: center; gap: 12px; }
-        .agency-brand img {
-            height: 40px;
-            max-width: 140px;
-            object-fit: contain;
-            background: rgba(255, 255, 255, 0.96);
-            padding: 4px 8px;
-            border-radius: 10px;
-        }
-        .lang-switch {
-            display: inline-flex;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 9px;
-            padding: 3px;
-            gap: 2px;
-        }
-        .lang-switch a {
-            color: #cbd5e1;
-            text-decoration: none;
-            font-size: 0.74rem;
-            font-weight: 700;
-            padding: 4px 9px;
-            border-radius: 7px;
-        }
-        .lang-switch a.active { background: #f59e0b; color: #0f172a; }
-
+        .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
         .hero-card {
-            margin-top: 22px;
+            margin-top: 16px;
             border-radius: 22px;
             overflow: hidden;
             background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
@@ -112,6 +73,52 @@
             box-shadow: 0 22px 48px -20px rgba(15, 23, 42, 0.45);
             position: relative;
         }
+        .hero-overlay-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 18px 0;
+            position: relative;
+            z-index: 4;
+        }
+        .hero-with-img .hero-overlay-bar {
+            position: absolute;
+            top: 0;
+            inset-inline: 0;
+            padding: 14px 16px;
+        }
+        .agency-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .lang-switch {
+            display: inline-flex;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 9px;
+            padding: 3px;
+            gap: 2px;
+        }
+        .lang-switch a {
+            color: #e2e8f0;
+            text-decoration: none;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 7px;
+        }
+        .lang-switch a.active { background: #f59e0b; color: #0f172a; }
         .hero-media {
             position: relative;
             width: 100%;
@@ -129,7 +136,7 @@
             content: '';
             position: absolute;
             inset: 0;
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.88) 100%);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.12) 45%, rgba(15, 23, 42, 0.92) 100%);
         }
         .hero-content {
             padding: 26px 28px 28px;
@@ -356,40 +363,34 @@
         @media (max-width: 820px) {
             .layout-grid { grid-template-columns: minmax(0, 1fr); }
             .form-card { position: static; }
-            .hero-media { height: 240px; }
-            .hero-content { padding: 20px 18px 22px; }
+            .hero-media { height: 270px; }
+            .hero-with-img .hero-content { margin-top: -76px; }
+            .hero-content { padding: 18px 18px 22px; }
+            .price-pill { width: 100%; }
         }
     </style>
 </head>
 <body>
-    <header class="topbar">
-        <div class="wrap topbar-inner">
-            <div class="agency-brand">
-                <img src="{{ $logoUrl }}" alt="{{ $tenant?->name ?? 'TOURISM-SALES' }}">
-                <div>
-                    <div style="font-weight: 800; font-size: 1rem;">{{ $tenant?->name }}</div>
-                    @if ($tenant?->phone || $tenant?->email)
-                        <div style="font-size: 0.78rem; color: #94a3b8;" dir="ltr">
-                            {{ implode(' · ', array_filter([$tenant?->phone, $tenant?->email])) }}
-                        </div>
-                    @endif
-                </div>
-            </div>
-
-            <div class="lang-switch notranslate" translate="no">
-                @foreach (['he' => 'עב', 'ar' => 'عربي', 'en' => 'EN'] as $code => $label)
-                    <a
-                        href="{{ route('package.public.show', ['token' => $package->public_token, 'lang' => $code]) }}"
-                        class="{{ $locale === $code ? 'active' : '' }}"
-                    >{{ $label }}</a>
-                @endforeach
-            </div>
-        </div>
-    </header>
-
     <main class="wrap">
         {{-- Hero Card --}}
         <section class="hero-card {{ $imageUrl ? 'hero-with-img' : '' }}">
+            <div class="hero-overlay-bar">
+                @if ($tenant?->name)
+                    <span class="agency-pill">✈️ {{ $tenant->name }}</span>
+                @else
+                    <span></span>
+                @endif
+
+                <div class="lang-switch notranslate" translate="no">
+                    @foreach (['he' => 'עב', 'ar' => 'عربي', 'en' => 'EN'] as $code => $label)
+                        <a
+                            href="{{ route('package.public.show', ['token' => $package->public_token, 'lang' => $code]) }}"
+                            class="{{ $locale === $code ? 'active' : '' }}"
+                        >{{ $label }}</a>
+                    @endforeach
+                </div>
+            </div>
+
             @if ($imageUrl)
                 <div class="hero-media">
                     <img src="{{ $imageUrl }}" alt="{{ $package->title }}">

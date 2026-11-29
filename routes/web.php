@@ -89,6 +89,7 @@ Route::prefix('t/{token}')->where(['token' => '[A-Za-z0-9]+'])->name('trip.porta
 // Public Branded Travel Package Showcase & Lead Registration
 Route::prefix('p/{token}')->where(['token' => '[A-Za-z0-9]+'])->name('package.public.')->group(function () {
     Route::get('/', [PublicPackageController::class, 'show'])->name('show');
+    Route::get('/image', [PublicPackageController::class, 'image'])->name('image');
     Route::post('/register', [PublicPackageController::class, 'register'])
         ->middleware('throttle:10,1')
         ->name('register');

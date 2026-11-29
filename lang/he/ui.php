@@ -1098,4 +1098,6 @@ return [
     'load_from_travel_package_helper' => 'בחירת חבילה תמלא אוטומטית את כל הפרטים: כותרת, יעד, תאריכים, מחיר, טיסות, שדות תעופה ובית מלון.',
     'load_from_travel_package_placeholder' => 'בחר חבילה מוכנה למילוי אוטומטי...',
     'package_loaded_into_trip_toast' => 'פרטי החבילה (טיסות, שדות תעופה ומלון) נטענו אוטומטית לטופס!',
+    'package_default_language' => 'שפת ברירת מחדל לדף החבילה',
+    'package_default_language_helper' => 'באיזו שפה ייפתח דף החבילה אוטומטית כשהלקוחות ילחצו על הקישור.',
 ];

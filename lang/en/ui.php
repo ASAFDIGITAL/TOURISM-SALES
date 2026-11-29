@@ -1098,4 +1098,6 @@ return [
     'load_from_travel_package_helper' => 'Selecting a package automatically fills title, destination, dates, price, flights, airports, and hotel.',
     'load_from_travel_package_placeholder' => 'Select a ready package to auto-fill...',
     'package_loaded_into_trip_toast' => 'Package details (flights, airports & hotel) loaded automatically!',
+    'package_default_language' => 'Default Package Page Language',
+    'package_default_language_helper' => 'The language customers will see automatically when opening this package link.',
 ];

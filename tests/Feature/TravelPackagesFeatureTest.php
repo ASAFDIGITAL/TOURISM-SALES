@@ -127,6 +127,7 @@ class TravelPackagesFeatureTest extends TestCase
             'nights' => 4,
             'price' => 950,
             'currency' => 'USD',
+            'language' => 'ar',
             'price_note' => 'לאדם בחדר זוגי',
             'supplier_name' => 'Gulf Tours',
             'supplier_cost' => 700,
@@ -156,9 +157,12 @@ class TravelPackagesFeatureTest extends TestCase
             'is_active' => true,
         ]);
 
-        // 1. Public package link renders cover details, airport, hotel, form & WhatsApp button
+        // 1. Public package link renders in package default language ('ar'), without topbar, with airport, hotel, form & WhatsApp button
         $this->get($package->getPublicUrl())
             ->assertOk()
+            ->assertDontSee('class="topbar"', false)
+            ->assertSee('lang="ar"', false)
+            ->assertSee('تفاصيل الباقة')
             ->assertSee('Dubai 5-Star Deal')
             ->assertSee('$950')
             ->assertSee('Atlantis The Palm')
