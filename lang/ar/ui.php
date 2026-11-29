@@ -1029,4 +1029,10 @@ return [
     'base_currency_label' => 'مقابل العملة الرئيسية: :currency',
     'manage_currencies_btn' => 'إدارة العملات',
     'quick_currency_converter' => 'محوّل العملات السريع',
+    'landing_nav_currencies' => 'أسعار العملات',
+    'landing_currencies_eyebrow' => 'أسعار صرف مباشرة · 20 عملة عالمية',
+    'landing_currencies_title' => 'إدارة الرحلات والتحصيل بكل عملة — مع تحويل تلقائي',
+    'landing_currencies_desc' => 'استقبل المدفوعات بالشيكل أو الدولار أو اليورو أو أي عملة عالمية أخرى — يقوم النظام بحساب الأرصدة والأرباح والتقارير تلقائياً حسب سعر الصرف المباشر.',
+    'landing_currencies_more_supported' => 'عملات إضافية مدعومة في النظام (اضغط للتحويل):',
+    'landing_currencies_live_badge' => 'تحديث تلقائي مقابل ₪ ILS',
 ];

@@ -1031,4 +1031,10 @@ return [
     'base_currency_label' => 'Against primary currency: :currency',
     'manage_currencies_btn' => 'Manage Currencies',
     'quick_currency_converter' => 'Quick Converter',
+    'landing_nav_currencies' => 'Currencies',
+    'landing_currencies_eyebrow' => 'Live Exchange Rates · 20 Currencies',
+    'landing_currencies_title' => 'Manage Trips & Payments in Any Currency — Auto-Converted',
+    'landing_currencies_desc' => 'Accept deposits and balances in ILS, USD, EUR, GBP, or 16+ other currencies — the CRM automatically calculates remaining balances, profits, and reports using live rates.',
+    'landing_currencies_more_supported' => 'More supported currencies (click to convert):',
+    'landing_currencies_live_badge' => 'Auto-updated vs. ₪ ILS',
 ];

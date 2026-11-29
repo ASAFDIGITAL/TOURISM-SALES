@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Plan;
+use App\Services\ExchangeRateService;
 use Illuminate\View\View;
 
 class LandingController extends Controller
 {
-    public function index(): View
+    public function index(ExchangeRateService $fx): View
     {
         Plan::ensureDefaultPlansExist();
 
@@ -19,12 +20,61 @@ class LandingController extends Controller
         $locale = app()->getLocale();
         $isRtl = in_array($locale, ['he', 'ar'], true);
 
+        $featuredCodes = ['USD', 'EUR', 'GBP', 'AED', 'TRY', 'CHF'];
+        $ratesFromIls = $fx->getRates('ILS');
+
+        $featuredCurrencies = [];
+        foreach ($featuredCodes as $code) {
+            $meta = ExchangeRateService::getCurrencyMeta($code, $locale);
+            $rateToIls = $fx->getRate($code, 'ILS');
+            $decimals = $rateToIls < 0.2 ? 4 : 2;
+
+            $featuredCurrencies[] = [
+                'code' => $code,
+                'symbol' => $meta['symbol'],
+                'flag' => $meta['flag'],
+                'color' => $meta['color'],
+                'name' => $meta['name'],
+                'rate_to_ils' => $rateToIls,
+                'rate_formatted' => '₪' . number_format($rateToIls, $decimals),
+                'pair_label' => "1 {$code} = ₪" . number_format($rateToIls, $decimals),
+            ];
+        }
+
+        $allCurrencies = [];
+        $extraCurrencies = [];
+        foreach (array_keys(ExchangeRateService::WORLD_CURRENCIES) as $code) {
+            $meta = ExchangeRateService::getCurrencyMeta($code, $locale);
+            $rateFromIls = (float) ($ratesFromIls[$code] ?? ($code === 'ILS' ? 1.0 : 0.0));
+            if ($rateFromIls <= 0) {
+                $rateToIls = $fx->getRate($code, 'ILS');
+                $rateFromIls = $rateToIls > 0 ? (1.0 / $rateToIls) : 1.0;
+            }
+
+            $item = [
+                'code' => $code,
+                'symbol' => $meta['symbol'],
+                'flag' => $meta['flag'],
+                'color' => $meta['color'],
+                'name' => $meta['name'],
+                'rate_from_ils' => $rateFromIls,
+            ];
+
+            $allCurrencies[$code] = $item;
+            if ($code !== 'ILS' && ! in_array($code, $featuredCodes, true)) {
+                $extraCurrencies[] = $item;
+            }
+        }
+
         return view('landing', [
             'plans' => $plans,
             'locale' => $locale,
             'isRtl' => $isRtl,
             'contactPhoneDisplay' => '050-231-1554',
             'contactPhoneIntl' => '972502311554',
+            'featuredCurrencies' => $featuredCurrencies,
+            'extraCurrencies' => $extraCurrencies,
+            'allCurrencies' => $allCurrencies,
         ]);
     }
 }

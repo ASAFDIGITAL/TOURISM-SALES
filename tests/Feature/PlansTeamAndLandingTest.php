@@ -30,7 +30,13 @@ class PlansTeamAndLandingTest extends TestCase
             ->assertSee('ביזנס (Business)')
             ->assertSee('050-231-1554')
             ->assertSee('972502311554')
-            ->assertSee('12%');
+            ->assertSee('12%')
+            ->assertSee('id="currencies"', false)
+            ->assertSee('USD')
+            ->assertSee('EUR')
+            ->assertSee('GBP')
+            ->assertSee('AED')
+            ->assertSee('landingFxAmount', false);
 
         $this->assertSame(3, Plan::count());
         $pro = Plan::where('slug', 'pro')->firstOrFail();

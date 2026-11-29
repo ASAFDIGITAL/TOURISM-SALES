@@ -1031,4 +1031,10 @@ return [
     'base_currency_label' => 'מול מטבע ראשי: :currency',
     'manage_currencies_btn' => 'ניהול מטבעות',
     'quick_currency_converter' => 'מחשבון המרה מהיר',
+    'landing_nav_currencies' => 'שערי מטבע',
+    'landing_currencies_eyebrow' => 'שערי חליפין חיים · 20 מטבעות',
+    'landing_currencies_title' => 'ניהול טיולים וגבייה בכל מטבע — עם המרה אוטומטית',
+    'landing_currencies_desc' => 'קבלו תשלומים בשקל, דולר, אירו או כל מטבע אחר בעולם — המערכת מחשבת יתרות, רווחים ודוחות בזמן אמת לפי שער החליפין העדכני.',
+    'landing_currencies_more_supported' => 'מטבעות נוספים נתמכים במערכת (לחץ להמרה):',
+    'landing_currencies_live_badge' => 'מתעדכן אוטומטית מול ₪ ILS',
 ];

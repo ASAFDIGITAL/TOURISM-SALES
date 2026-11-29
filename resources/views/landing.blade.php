@@ -284,6 +284,230 @@
         .section-head p { margin: 10px 0 0; color: #64748b; font-size: 0.98rem; }
 
         /* Features Grid */
+        .fx-live-strip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #059669;
+        }
+        .fx-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            background: #10b981;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+            display: inline-block;
+        }
+        .fx-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .fx-rate-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px 18px;
+            cursor: pointer;
+            text-align: inherit;
+            font-family: inherit;
+            width: 100%;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+        .fx-rate-card:hover,
+        .fx-rate-card.is-active {
+            transform: translateY(-2px);
+            background: #ffffff;
+            border-color: #f59e0b;
+            box-shadow: 0 12px 26px -12px rgba(15, 23, 42, 0.16);
+        }
+        .fx-icon-box {
+            flex-shrink: 0;
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            line-height: 1;
+        }
+        .fx-icon-flag { font-size: 1.2rem; line-height: 1; }
+        .fx-icon-sym { font-size: 0.74rem; font-weight: 800; line-height: 1; }
+        .fx-card-body { min-width: 0; flex: 1; }
+        .fx-card-top {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .fx-card-code { font-size: 0.96rem; font-weight: 800; color: #0f172a; letter-spacing: 0.02em; }
+        .fx-card-rate { font-size: 1.18rem; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .fx-card-sub {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 3px;
+            font-size: 0.76rem;
+            color: #64748b;
+        }
+        .fx-card-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fx-converter-box {
+            background: linear-gradient(135deg, #0f172a 0%, #16243d 100%);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            border-radius: 18px;
+            padding: 20px 22px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.45);
+        }
+        .fx-conv-heading {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #fbbf24;
+            white-space: nowrap;
+        }
+        .fx-conv-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex: 1;
+            justify-content: flex-end;
+        }
+        .fx-conv-input {
+            width: 118px;
+            height: 42px;
+            padding: 0 12px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            font-size: 0.92rem;
+            font-weight: 800;
+            font-family: inherit;
+            font-variant-numeric: tabular-nums;
+            outline: none;
+        }
+        .fx-conv-input:focus { border-color: #f59e0b; background: rgba(255, 255, 255, 0.13); }
+        .fx-select-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .fx-conv-select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            height: 42px;
+            min-width: 190px;
+            padding-inline-start: 12px;
+            padding-inline-end: 34px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            font-size: 0.84rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            outline: none;
+        }
+        .fx-conv-select option {
+            background: #0f172a;
+            color: #ffffff;
+        }
+        .fx-conv-select:focus { border-color: #f59e0b; }
+        .fx-select-chevron {
+            position: absolute;
+            inset-inline-end: 10px;
+            width: 16px;
+            height: 16px;
+            color: #cbd5e1;
+            pointer-events: none;
+        }
+        .fx-swap-btn {
+            height: 42px;
+            width: 42px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            color: #fbbf24;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .fx-swap-btn:hover { background: rgba(245, 158, 11, 0.22); transform: scale(1.04); }
+        .fx-conv-result {
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 16px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #0f172a;
+            font-size: 0.98rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            box-shadow: 0 8px 18px -6px rgba(245, 158, 11, 0.55);
+        }
+        .fx-extra-wrap {
+            margin-top: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .fx-extra-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #64748b;
+            margin-inline-end: 4px;
+        }
+        .fx-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 11px;
+            border-radius: 9999px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 0.76rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+        }
+        .fx-pill:hover {
+            border-color: #f59e0b;
+            background: #fffbeb;
+            color: #0f172a;
+        }
+
         .features-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -490,6 +714,8 @@
 
         @media (max-width: 960px) {
             .hero-grid, .features-grid, .pricing-grid { grid-template-columns: minmax(0, 1fr); }
+            .fx-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fx-conv-controls { justify-content: flex-start; }
             .plan-card.featured { transform: none; }
             .nav-links { display: none; }
         }
@@ -515,6 +741,11 @@
             .mockup-kpi strong { font-size: 0.86rem; }
             .mockup-chart { height: 90px; padding: 10px; gap: 6px; }
             .section { padding: 48px 0; }
+            .fx-cards-grid { grid-template-columns: minmax(0, 1fr); }
+            .fx-converter-box { padding: 16px; }
+            .fx-conv-controls { width: 100%; }
+            .fx-conv-input, .fx-select-wrap, .fx-conv-select, .fx-conv-result { width: 100%; min-width: 0; }
+            .fx-swap-btn { width: 100%; }
             .billing-toggle { flex-wrap: wrap; justify-content: center; }
             .billing-opt { padding: 8px 12px; font-size: 0.8rem; }
             .plan-card { padding: 22px 18px; }
@@ -534,6 +765,7 @@
             </a>
 
             <nav class="nav-links">
+                <a href="#currencies">{{ __('ui.landing_nav_currencies') }}</a>
                 <a href="#features">{{ __('ui.landing_nav_features') }}</a>
                 <a href="#pricing">{{ __('ui.landing_nav_pricing') }}</a>
                 <a href="#faq">{{ __('ui.landing_nav_faq') }}</a>
@@ -617,6 +849,114 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </section>
+
+    {{-- Live Currencies & Instant Converter --}}
+    <section id="currencies" class="section section-alt">
+        <div class="container">
+            <div class="section-head" style="margin-bottom: 34px;">
+                <span class="section-eyebrow">💱 {{ __('ui.landing_currencies_eyebrow') }}</span>
+                <h2>{{ __('ui.landing_currencies_title') }}</h2>
+                <p>{{ __('ui.landing_currencies_desc') }}</p>
+                <div class="fx-live-strip">
+                    <span class="fx-live-dot"></span>
+                    <span>{{ __('ui.landing_currencies_live_badge') }}</span>
+                </div>
+            </div>
+
+            <div class="fx-cards-grid">
+                @foreach ($featuredCurrencies as $card)
+                    <button
+                        type="button"
+                        class="fx-rate-card js-fx-card {{ $card['code'] === 'USD' ? 'is-active' : '' }}"
+                        data-code="{{ $card['code'] }}"
+                        onclick="selectLandingCurrency('{{ $card['code'] }}')"
+                    >
+                        <div
+                            class="fx-icon-box"
+                            style="background: {{ $card['color'] }}18; color: {{ $card['color'] }}; border: 1px solid {{ $card['color'] }}35;"
+                        >
+                            <span class="fx-icon-flag">{{ $card['flag'] }}</span>
+                            <span class="fx-icon-sym" dir="ltr">{{ $card['symbol'] }}</span>
+                        </div>
+                        <div class="fx-card-body">
+                            <div class="fx-card-top">
+                                <span class="fx-card-code">{{ $card['code'] }}</span>
+                                <span class="fx-card-rate" dir="ltr">{{ $card['rate_formatted'] }}</span>
+                            </div>
+                            <div class="fx-card-sub">
+                                <span class="fx-card-name">{{ $card['name'] }}</span>
+                                <span dir="ltr" style="opacity: 0.75; white-space: nowrap;">{{ $card['pair_label'] }}</span>
+                            </div>
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+
+            {{-- Interactive Quick Currency Converter --}}
+            <div class="fx-converter-box">
+                <div class="fx-conv-heading">
+                    <span>💱</span>
+                    <span>{{ __('ui.quick_currency_converter') }}</span>
+                </div>
+
+                <div class="fx-conv-controls">
+                    <input
+                        type="number"
+                        id="landingFxAmount"
+                        value="100"
+                        min="0"
+                        step="any"
+                        class="fx-conv-input"
+                        dir="ltr"
+                        oninput="recalcLandingFx()"
+                    />
+
+                    <div class="fx-select-wrap">
+                        <select id="landingFxFrom" class="fx-conv-select" onchange="recalcLandingFx()">
+                            @foreach ($allCurrencies as $code => $item)
+                                <option value="{{ $code }}" @selected($code === 'USD')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+
+                    <button type="button" class="fx-swap-btn" onclick="swapLandingFx()" title="Swap">⇄</button>
+
+                    <div class="fx-select-wrap">
+                        <select id="landingFxTo" class="fx-conv-select" onchange="recalcLandingFx()">
+                            @foreach ($allCurrencies as $code => $item)
+                                <option value="{{ $code }}" @selected($code === 'ILS')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+
+                    <span id="landingFxResult" class="fx-conv-result" dir="ltr">= ₪0.00</span>
+                </div>
+            </div>
+
+            @if (count($extraCurrencies) > 0)
+                <div class="fx-extra-wrap">
+                    <span class="fx-extra-label">{{ __('ui.landing_currencies_more_supported') }}</span>
+                    @foreach ($extraCurrencies as $extra)
+                        <button
+                            type="button"
+                            class="fx-pill"
+                            title="{{ $extra['name'] }}"
+                            onclick="selectLandingCurrency('{{ $extra['code'] }}')"
+                        >
+                            <span>{{ $extra['flag'] }}</span>
+                            <span>{{ $extra['code'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </section>
 
@@ -878,6 +1218,56 @@
                 el.setAttribute('href', base + (base.includes('?') ? '&' : '?') + 'billing=' + mode);
             });
         }
+
+        const landingCurrencies = @json($allCurrencies);
+
+        function recalcLandingFx() {
+            const amountEl = document.getElementById('landingFxAmount');
+            const fromEl = document.getElementById('landingFxFrom');
+            const toEl = document.getElementById('landingFxTo');
+            const resEl = document.getElementById('landingFxResult');
+            if (!amountEl || !fromEl || !toEl || !resEl) return;
+
+            const amount = Math.max(0, parseFloat(amountEl.value) || 0);
+            const from = landingCurrencies[fromEl.value];
+            const to = landingCurrencies[toEl.value];
+            if (!from || !to) return;
+
+            const inIls = from.rate_from_ils > 0 ? (amount / from.rate_from_ils) : amount;
+            const converted = inIls * (to.rate_from_ils > 0 ? to.rate_from_ils : 1);
+            const formatted = converted.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            });
+            resEl.textContent = '= ' + to.symbol + formatted;
+
+            document.querySelectorAll('.js-fx-card').forEach(card => {
+                card.classList.toggle('is-active', card.dataset.code === fromEl.value);
+            });
+        }
+
+        function swapLandingFx() {
+            const fromEl = document.getElementById('landingFxFrom');
+            const toEl = document.getElementById('landingFxTo');
+            if (!fromEl || !toEl) return;
+            const prev = fromEl.value;
+            fromEl.value = toEl.value;
+            toEl.value = prev;
+            recalcLandingFx();
+        }
+
+        function selectLandingCurrency(code) {
+            const fromEl = document.getElementById('landingFxFrom');
+            const toEl = document.getElementById('landingFxTo');
+            if (!fromEl || !toEl || !landingCurrencies[code]) return;
+            fromEl.value = code;
+            if (toEl.value === code) {
+                toEl.value = code === 'ILS' ? 'USD' : 'ILS';
+            }
+            recalcLandingFx();
+        }
+
+        document.addEventListener('DOMContentLoaded', recalcLandingFx);
     </script>
 </body>
 </html>
