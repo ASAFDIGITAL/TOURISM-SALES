@@ -42,7 +42,7 @@ class Payment extends Model
     {
         $code = strtoupper((string) ($this->currency ?: ($this->trip?->resolved_currency ?: ($this->tenant?->currency ?: 'ILS'))));
 
-        return in_array($code, ['ILS', 'USD', 'EUR', 'GBP'], true) ? $code : 'ILS';
+        return \App\Services\ExchangeRateService::isSupported($code) ? $code : 'ILS';
     }
 
     public function getCurrencySymbolAttribute(): string

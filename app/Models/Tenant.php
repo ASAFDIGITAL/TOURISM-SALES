@@ -32,6 +32,7 @@ class Tenant extends Model
         'receipt_prefix',
         'receipt_next_number',
         'currency',
+        'enabled_currencies',
         'language',
         'joined_at',
         'expires_at',
@@ -56,6 +57,7 @@ class Tenant extends Model
         'last_activity_at' => 'datetime',
         'reminders_enabled' => 'boolean',
         'allowed_channels' => 'array',
+        'enabled_currencies' => 'array',
     ];
 
     public function plan(): BelongsTo
@@ -303,5 +305,47 @@ class Tenant extends Model
     public function hasActivePayPlusStandingOrder(): bool
     {
         return filled($this->payplus_recurring_uid) && $this->payplus_status === 'active';
+    }
+
+    /**
+     * All currencies enabled for this agency (primary currency always first).
+     *
+     * @return list<string>
+     */
+    public function getEnabledCurrencyCodes(): array
+    {
+        $primary = strtoupper((string) ($this->currency ?: 'ILS'));
+        if (! \App\Services\ExchangeRateService::isSupported($primary)) {
+            $primary = 'ILS';
+        }
+
+        $configured = is_array($this->enabled_currencies) && count($this->enabled_currencies) > 0
+            ? $this->enabled_currencies
+            : \App\Services\ExchangeRateService::DEFAULT_ENABLED_CURRENCIES;
+
+        $codes = [$primary];
+        foreach ($configured as $code) {
+            $upper = strtoupper(trim((string) $code));
+            if (\App\Services\ExchangeRateService::isSupported($upper) && ! in_array($upper, $codes, true)) {
+                $codes[] = $upper;
+            }
+        }
+
+        return $codes;
+    }
+
+    /**
+     * Localized currency options [CODE => Label] for this agency.
+     *
+     * @return array<string, string>
+     */
+    public function getCurrencyOptions(?string $locale = null): array
+    {
+        $options = [];
+        foreach ($this->getEnabledCurrencyCodes() as $code) {
+            $options[$code] = \App\Services\ExchangeRateService::getLocalizedLabel($code, $locale);
+        }
+
+        return $options;
     }
 }

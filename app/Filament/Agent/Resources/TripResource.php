@@ -650,6 +650,23 @@ class TripResource extends Resource
                             default => $query,
                         };
                     }),
+                Tables\Filters\SelectFilter::make('currency')
+                    ->label(__('ui.trip_currency'))
+                    ->options(Trip::currencyOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $val = strtoupper((string) ($data['value'] ?? ''));
+                        if ($val === '') {
+                            return $query;
+                        }
+                        $default = strtoupper((string) (auth()->user()?->getActiveTenant()?->currency ?: 'ILS'));
+
+                        return $query->where(function (Builder $q) use ($val, $default): void {
+                            $q->where('currency', $val);
+                            if ($val === $default) {
+                                $q->orWhereNull('currency');
+                            }
+                        });
+                    }),
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->label(__('ui.customer'))
                     ->relationship('customer', 'name')

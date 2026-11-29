@@ -1,5 +1,7 @@
 @php
-    $lang = $tenant->language ?: 'he';
+    $lang = in_array($overrideLang ?? null, ['he', 'ar', 'en'], true)
+        ? $overrideLang
+        : ($tenant->language ?: 'he');
     $isRtl = $lang !== 'en';
     $isLightHeader = ($tenant->pdf_header_theme ?? 'dark') === 'light';
     $useOpenSans = $lang !== 'ar'
@@ -16,7 +18,7 @@
             return '';
         }
 
-        return $isRtl ? \App\Helpers\PdfHelper::fixRtl($text) : $text;
+        return \App\Helpers\PdfHelper::fixForPdf($text, $isRtl);
     };
 
     $logoFullPath = null;
@@ -30,12 +32,9 @@
         }
     }
 
-    $currencySymbol = match ($tenant->currency ?? 'ILS') {
-        'ILS' => '₪',
-        'EUR' => '€',
-        'GBP' => '£',
-        default => '$',
-    };
+    $summaryCurrency = strtoupper((string) ($reportCurrency ?? ($tenant->currency ?? 'ILS')));
+    $currencySymbol = \App\Models\Trip::symbolForCurrency($summaryCurrency);
+    $aviationService = app(\App\Services\AviationDirectoryService::class);
 
     $issueDateLabel = match ($lang) {
         'ar' => 'تاريخ الإصدار',
@@ -347,25 +346,29 @@
                         $paid = (float) $trip->payments->sum('amount');
                         $total = (float) $trip->total_amount;
                         $balance = $total - $paid;
+                        $rowSym = $trip->currency_symbol;
                         $startDate = $trip->start_date ? $trip->start_date->format('d/m/Y') : '–';
                         $statusLabel = $f($t("ui.{$trip->status}"));
+                        $destText = $trip->destination
+                            ? $aviationService->localizeDestination($trip->destination, $lang)
+                            : $trip->title;
                     @endphp
                     <tr>
                         @if($isRtl)
                             <td>{{ $statusLabel }}</td>
-                            <td class="nowrap {{ $balance > 0 ? 'bal-due' : 'bal-paid' }}">{{ $currencySymbol }} {{ number_format($balance, 2) }}</td>
-                            <td class="nowrap">{{ $currencySymbol }} {{ number_format($paid, 2) }}</td>
-                            <td class="nowrap">{{ $currencySymbol }} {{ number_format($total, 2) }}</td>
+                            <td class="nowrap {{ $balance > 0 ? 'bal-due' : 'bal-paid' }}">{{ $rowSym }} {{ number_format($balance, 2) }}</td>
+                            <td class="nowrap">{{ $rowSym }} {{ number_format($paid, 2) }}</td>
+                            <td class="nowrap">{{ $rowSym }} {{ number_format($total, 2) }}</td>
                             <td class="nowrap">{{ $startDate }}</td>
-                            <td>{{ $f($trip->destination ?: $trip->title) }}</td>
+                            <td>{{ $f($destText) }}</td>
                             <td><strong>{{ $f($trip->customer?->name ?? '–') }}</strong></td>
                         @else
-                            <td><strong>{{ $trip->customer?->name ?? '–' }}</strong></td>
-                            <td>{{ $trip->destination ?: $trip->title }}</td>
+                            <td><strong>{{ $f($trip->customer?->name ?? '–') }}</strong></td>
+                            <td>{{ $f($destText) }}</td>
                             <td class="nowrap">{{ $startDate }}</td>
-                            <td class="nowrap">{{ $currencySymbol }} {{ number_format($total, 2) }}</td>
-                            <td class="nowrap">{{ $currencySymbol }} {{ number_format($paid, 2) }}</td>
-                            <td class="nowrap {{ $balance > 0 ? 'bal-due' : 'bal-paid' }}">{{ $currencySymbol }} {{ number_format($balance, 2) }}</td>
+                            <td class="nowrap">{{ $rowSym }} {{ number_format($total, 2) }}</td>
+                            <td class="nowrap">{{ $rowSym }} {{ number_format($paid, 2) }}</td>
+                            <td class="nowrap {{ $balance > 0 ? 'bal-due' : 'bal-paid' }}">{{ $rowSym }} {{ number_format($balance, 2) }}</td>
                             <td>{{ $statusLabel }}</td>
                         @endif
                     </tr>

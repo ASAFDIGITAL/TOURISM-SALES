@@ -56,27 +56,32 @@ class DashboardHeroWidget extends Widget
                 ->count()
             : 0;
 
-        $totalSales = ($tenantId && $canViewFinancials)
-            ? (float) Trip::where('tenant_id', $tenantId)
+        $baseCurrency = strtoupper((string) ($tenant?->currency ?: 'ILS'));
+        $fx = app(\App\Services\ExchangeRateService::class);
+
+        $totalSalesConverted = 0.0;
+        $totalCollectedConverted = 0.0;
+
+        if ($tenantId && $canViewFinancials) {
+            $allTrips = Trip::where('tenant_id', $tenantId)
                 ->where('status', '!=', 'cancelled')
-                ->sum('total_amount')
-            : 0.0;
+                ->with('tenant')
+                ->get();
+            foreach ($allTrips as $t) {
+                $totalSalesConverted += $fx->convert((float) $t->total_amount, $t->resolved_currency, $baseCurrency);
+            }
 
-        $totalCollected = ($tenantId && $canViewFinancials)
-            ? (float) Payment::where('tenant_id', $tenantId)->sum('amount')
-            : 0.0;
+            $allPayments = Payment::where('tenant_id', $tenantId)->with(['trip', 'tenant'])->get();
+            foreach ($allPayments as $p) {
+                $totalCollectedConverted += $fx->convert((float) $p->amount, $p->resolved_currency, $baseCurrency);
+            }
+        }
 
-        $collectionRate = $totalSales > 0
-            ? (int) min(100, round(($totalCollected / $totalSales) * 100))
+        $collectionRate = $totalSalesConverted > 0
+            ? (int) min(100, round(($totalCollectedConverted / $totalSalesConverted) * 100))
             : 100;
 
-        $currency = $tenant?->currency ?? 'ILS';
-        $symbol = match ($currency) {
-            'ILS' => '₪',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => '$',
-        };
+        $totalCollectedFormatted = Trip::symbolForCurrency($baseCurrency) . number_format($totalCollectedConverted, 0);
 
         $remindersEnabled = ($tenant?->hasRemindersEnabled() ?? true) && $canManageReminders;
 
@@ -89,7 +94,7 @@ class DashboardHeroWidget extends Widget
             'upcomingDeparturesCount' => $upcomingDeparturesCount,
             'canViewFinancials' => $canViewFinancials,
             'collectionRate' => $collectionRate,
-            'totalCollectedFormatted' => $symbol . number_format($totalCollected, 0),
+            'totalCollectedFormatted' => $totalCollectedFormatted,
             'remindersEnabled' => $remindersEnabled,
             'urls' => [
                 'new_trip' => TripResource::getUrl('create'),

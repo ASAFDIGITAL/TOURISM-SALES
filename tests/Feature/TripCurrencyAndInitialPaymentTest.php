@@ -110,4 +110,127 @@ class TripCurrencyAndInitialPaymentTest extends TestCase
         $receiptPdf = app(ReceiptService::class)->getPdfContent($receipt);
         $this->assertStringStartsWith('%PDF-', $receiptPdf);
     }
+
+    public function test_live_exchange_rate_api_conversion_tenant_currencies_and_multilang_sales_report(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        \Illuminate\Support\Facades\Http::fake([
+            'open.er-api.com/v6/latest/ILS' => \Illuminate\Support\Facades\Http::response([
+                'result' => 'success',
+                'rates' => [
+                    'ILS' => 1.0,
+                    'EUR' => 0.25, // 1 EUR = 4.00 ILS
+                    'USD' => 0.27,
+                    'AED' => 1.0,
+                ],
+            ], 200),
+        ]);
+
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $tenant = Tenant::create([
+            'name' => 'Global FX Travel',
+            'email' => 'fx@tours.test',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'subscription_type' => 'lifetime',
+            'currency' => 'ILS',
+            'enabled_currencies' => ['ILS', 'EUR', 'USD', 'AED'],
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'FX Owner',
+            'email' => 'fx-owner@tours.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $tenant->id,
+            'language' => 'he',
+        ]);
+
+        $customer = Customer::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Avi Levy',
+        ]);
+
+        // Trip 1 in ILS: 5,000 ILS
+        $t1 = Trip::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'customer_id' => $customer->id,
+            'title' => 'Eilat Weekend',
+            'destination' => 'אילת, ישראל',
+            'total_amount' => 5000,
+            'supplier_cost' => 3000,
+            'currency' => 'ILS',
+            'status' => 'confirmed',
+        ]);
+        Payment::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'trip_id' => $t1->id,
+            'amount' => 5000,
+            'currency' => 'ILS',
+            'method' => 'credit',
+            'paid_at' => now()->toDateString(),
+        ]);
+
+        // Trip 2 in EUR: 1,000 EUR (= 4,000 ILS at live rate 1 EUR = 4 ILS)
+        $t2 = Trip::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'customer_id' => $customer->id,
+            'title' => 'Paris Break',
+            'destination' => 'פריז, צרפת',
+            'total_amount' => 1000,
+            'supplier_cost' => 500,
+            'currency' => 'EUR',
+            'status' => 'confirmed',
+        ]);
+        Payment::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->id,
+            'trip_id' => $t2->id,
+            'amount' => 1000,
+            'currency' => 'EUR',
+            'method' => 'transfer',
+            'paid_at' => now()->toDateString(),
+        ]);
+
+        // 1. Live FX API converts 1,000 EUR -> 4,000 ILS
+        $fx = app(\App\Services\ExchangeRateService::class);
+        $this->assertSame(4000.0, $fx->convert(1000, 'EUR', 'ILS'));
+
+        // 2. Enabled currencies are properly localized in all 3 languages (including AED)
+        $this->assertArrayHasKey('AED', $tenant->getCurrencyOptions('he'));
+        $this->assertStringContainsString('דירהם', $tenant->getCurrencyOptions('he')['AED']);
+        $this->assertStringContainsString('درهم', $tenant->getCurrencyOptions('ar')['AED']);
+        $this->assertStringContainsString('UAE Dirham', $tenant->getCurrencyOptions('en')['AED']);
+
+        // 3. SalesReports converts ILS + EUR automatically (5000 + 4000 = 9000 ILS) and supports filtering + 3-language PDF/CSV
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('agent'));
+
+        $component = Livewire::test(\App\Filament\Agent\Pages\SalesReports::class);
+        $stats = $component->instance()->getStats();
+        $this->assertSame('₪9,000.00', $stats['sales']);
+        $this->assertSame('₪9,000.00', $stats['revenue']);
+        $this->assertTrue($stats['is_converted']);
+
+        $breakdown = $component->instance()->getCurrencyBreakdown();
+        $this->assertCount(2, $breakdown);
+
+        // Filtering to EUR shows exact EUR without conversion
+        $component->call('setCurrencyFilter', 'EUR');
+        $eurStats = $component->instance()->getStats();
+        $this->assertSame('€1,000.00', $eurStats['sales']);
+        $this->assertFalse($eurStats['is_converted']);
+
+        // Downloading Sales Report PDF & CSV works in all 3 languages
+        foreach (['he', 'ar', 'en'] as $lang) {
+            $pdfResp = $component->instance()->downloadPdf($lang);
+            $this->assertSame(200, $pdfResp->getStatusCode());
+
+            $csvResp = $component->instance()->downloadCsv($lang);
+            $this->assertSame(200, $csvResp->getStatusCode());
+        }
+    }
 }

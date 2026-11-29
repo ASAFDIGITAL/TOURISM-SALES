@@ -2,14 +2,19 @@
 
 namespace App\Filament\Agent\Pages;
 
+use App\Services\ExchangeRateService;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
-use Filament\Pages\Page;
-use Filament\Actions\Action;
+use Filament\Forms\Get;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class AgentSettings extends Page
 {
@@ -34,19 +39,40 @@ class AgentSettings extends Page
         return Auth::user()?->hasAgentPermission(\App\Models\User::PERM_MANAGE_SETTINGS) ?? false;
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('refresh_exchange_rates')
+                ->label(__('ui.refresh_exchange_rates_btn'))
+                ->icon('heroicon-o-arrow-path')
+                ->color('gray')
+                ->action(function (): void {
+                    $base = strtoupper((string) ($this->data['currency'] ?? Auth::user()?->getActiveTenant()?->currency ?? 'ILS'));
+                    app(ExchangeRateService::class)->refreshRates($base);
+
+                    Notification::make()
+                        ->success()
+                        ->title(__('ui.exchange_rates_refreshed'))
+                        ->send();
+                }),
+        ];
+    }
+
     public function mount(): void
     {
         $tenant = Auth::user()->getActiveTenant();
-        if (!$tenant) {
+        if (! $tenant) {
             $this->redirect('/agent');
+
             return;
         }
         $this->form->fill([
             'name' => $tenant->name,
             'logo_path' => $tenant->logo_path,
             'pdf_header_theme' => $tenant->pdf_header_theme ?? 'dark',
-            'currency' => $tenant->currency,
-            'language' => $tenant->language,
+            'currency' => $tenant->currency ?: 'ILS',
+            'enabled_currencies' => $tenant->getEnabledCurrencyCodes(),
+            'language' => $tenant->language ?: 'he',
             'receipt_prefix' => $tenant->receipt_prefix,
             'receipt_next_number' => $tenant->receipt_next_number,
         ]);
@@ -81,23 +107,60 @@ class AgentSettings extends Page
                     ])
                     ->default('dark')
                     ->required(),
-                Select::make('currency')
-                    ->label(__('ui.currency'))
-                    ->options([
-                        'USD' => 'USD ($)',
-                        'ILS' => 'ILS (₪)',
-                        'EUR' => 'EUR (€)',
-                        'GBP' => 'GBP (£)',
-                    ])
-                    ->required(),
                 Select::make('language')
                     ->label(__('ui.language'))
                     ->options([
-                        'he' => 'Hebrew',
-                        'ar' => 'Arabic',
+                        'he' => 'עברית (Hebrew)',
+                        'ar' => 'العربية (Arabic)',
                         'en' => 'English',
                     ])
                     ->required(),
+
+                Section::make(__('ui.currencies_and_fx_section'))
+                    ->description(__('ui.currencies_and_fx_desc'))
+                    ->icon('heroicon-o-currency-dollar')
+                    ->schema([
+                        Select::make('currency')
+                            ->label(__('ui.primary_agency_currency'))
+                            ->options(fn (): array => ExchangeRateService::allCurrencyOptions())
+                            ->searchable()
+                            ->live()
+                            ->required(),
+                        Select::make('enabled_currencies')
+                            ->label(__('ui.enabled_currencies_label'))
+                            ->helperText(__('ui.enabled_currencies_helper'))
+                            ->options(fn (): array => ExchangeRateService::allCurrencyOptions())
+                            ->multiple()
+                            ->searchable()
+                            ->live()
+                            ->required(),
+                        Placeholder::make('live_fx_preview')
+                            ->label(__('ui.live_exchange_rates_label'))
+                            ->content(function (Get $get): HtmlString {
+                                $base = strtoupper((string) ($get('currency') ?: 'ILS'));
+                                $selected = is_array($get('enabled_currencies')) ? $get('enabled_currencies') : [$base];
+                                $fx = app(ExchangeRateService::class);
+                                $baseSym = ExchangeRateService::getSymbol($base);
+
+                                $pills = [];
+                                foreach ($selected as $code) {
+                                    $upper = strtoupper((string) $code);
+                                    if ($upper === $base || ! ExchangeRateService::isSupported($upper)) {
+                                        continue;
+                                    }
+                                    $rate = $fx->getRate($upper, $base);
+                                    $pills[] = '<span dir="ltr" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:0.82rem;font-weight:700;">'
+                                        . e("1 {$upper} = {$baseSym}" . number_format($rate, 2))
+                                        . '</span>';
+                                }
+
+                                if (empty($pills)) {
+                                    return new HtmlString('<span style="font-size:0.84rem;color:#64748b;">' . e(__('ui.select_extra_currencies_fx_hint')) . '</span>');
+                                }
+
+                                return new HtmlString('<div style="display:flex;flex-wrap:wrap;gap:8px;">' . implode('', $pills) . '</div>');
+                            }),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -114,8 +177,9 @@ class AgentSettings extends Page
     public function save(): void
     {
         $tenant = Auth::user()->getActiveTenant();
-        if (!$tenant) {
+        if (! $tenant) {
             $this->redirect('/agent');
+
             return;
         }
         $data = $this->form->getState();
@@ -125,13 +189,26 @@ class AgentSettings extends Page
             $data['logo_path'] = reset($data['logo_path']);
         }
 
+        // Always keep primary currency inside enabled_currencies
+        $primary = strtoupper((string) ($data['currency'] ?? 'ILS'));
+        $enabled = array_values(array_unique(array_filter(array_map(
+            fn ($c) => strtoupper(trim((string) $c)),
+            is_array($data['enabled_currencies'] ?? null) ? $data['enabled_currencies'] : []
+        ), fn ($c) => ExchangeRateService::isSupported($c))));
+
+        if (! in_array($primary, $enabled, true)) {
+            array_unshift($enabled, $primary);
+        }
+        $data['currency'] = $primary;
+        $data['enabled_currencies'] = $enabled;
+
         $tenant->update($data);
 
         Notification::make()
             ->success()
             ->title(__('ui.settings_saved'))
             ->send();
-        
+
         // Refresh to apply changes (especially language)
         $this->redirect(route('filament.agent.pages.agent-settings'));
     }

@@ -131,31 +131,31 @@ class Trip extends Model
         return $this->hasMany(Reminder::class);
     }
 
-    public static function currencyOptions(): array
+    public static function currencyOptions(?string $locale = null): array
     {
-        return [
-            'ILS' => '₪ ILS (שקל)',
-            'USD' => '$ USD (דולר)',
-            'EUR' => '€ EUR (אירו)',
-            'GBP' => '£ GBP (ליש"ט)',
-        ];
+        $tenant = auth()->check() ? auth()->user()?->getActiveTenant() : null;
+        if ($tenant) {
+            return $tenant->getCurrencyOptions($locale);
+        }
+
+        $options = [];
+        foreach (\App\Services\ExchangeRateService::DEFAULT_ENABLED_CURRENCIES as $code) {
+            $options[$code] = \App\Services\ExchangeRateService::getLocalizedLabel($code, $locale);
+        }
+
+        return $options;
     }
 
     public static function symbolForCurrency(?string $currency): string
     {
-        return match (strtoupper((string) $currency)) {
-            'ILS' => '₪',
-            'EUR' => '€',
-            'GBP' => '£',
-            default => '$',
-        };
+        return \App\Services\ExchangeRateService::getSymbol($currency);
     }
 
     public function getResolvedCurrencyAttribute(): string
     {
         $code = strtoupper((string) ($this->currency ?: ($this->tenant?->currency ?: 'ILS')));
 
-        return in_array($code, ['ILS', 'USD', 'EUR', 'GBP'], true) ? $code : 'ILS';
+        return \App\Services\ExchangeRateService::isSupported($code) ? $code : 'ILS';
     }
 
     public function getCurrencySymbolAttribute(): string
