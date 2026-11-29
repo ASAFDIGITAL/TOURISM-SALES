@@ -235,6 +235,31 @@
         .dark .ts-fx-result {
             color: #fbbf24;
         }
+        @media (max-width: 640px) {
+            .ts-fx-converter {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .ts-fx-conv-label {
+                text-align: center;
+            }
+            .ts-fx-input, .ts-fx-select-wrap, .ts-fx-select {
+                width: 100%;
+                min-width: 0;
+            }
+            .ts-fx-swap-btn {
+                align-self: center;
+                width: 44px;
+                height: 34px;
+                border-radius: 9999px;
+            }
+            .ts-fx-result {
+                width: 100%;
+                justify-content: center;
+                height: 42px;
+                font-size: 1rem;
+            }
+        }
     </style>
 
     <div class="ts-fx-card">

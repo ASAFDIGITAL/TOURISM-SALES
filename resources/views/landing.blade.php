@@ -482,10 +482,12 @@
             gap: 8px;
         }
         .fx-extra-label {
+            width: 100%;
+            text-align: center;
             font-size: 0.78rem;
             font-weight: 700;
             color: #64748b;
-            margin-inline-end: 4px;
+            margin-bottom: 4px;
         }
         .fx-pill {
             display: inline-flex;
@@ -715,7 +717,9 @@
         @media (max-width: 960px) {
             .hero-grid, .features-grid, .pricing-grid { grid-template-columns: minmax(0, 1fr); }
             .fx-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .fx-conv-controls { justify-content: flex-start; }
+            .fx-converter-box { flex-direction: column; align-items: stretch; }
+            .fx-conv-heading { justify-content: center; }
+            .fx-conv-controls { justify-content: center; width: 100%; }
             .plan-card.featured { transform: none; }
             .nav-links { display: none; }
         }
@@ -741,11 +745,13 @@
             .mockup-kpi strong { font-size: 0.86rem; }
             .mockup-chart { height: 90px; padding: 10px; gap: 6px; }
             .section { padding: 48px 0; }
-            .fx-cards-grid { grid-template-columns: minmax(0, 1fr); }
-            .fx-converter-box { padding: 16px; }
-            .fx-conv-controls { width: 100%; }
-            .fx-conv-input, .fx-select-wrap, .fx-conv-select, .fx-conv-result { width: 100%; min-width: 0; }
-            .fx-swap-btn { width: 100%; }
+            .fx-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+            .fx-converter-box { flex-direction: column; align-items: stretch; padding: 18px 16px; gap: 12px; }
+            .fx-conv-heading { justify-content: center; font-size: 0.94rem; }
+            .fx-conv-controls { flex-direction: column; align-items: stretch; width: 100%; gap: 10px; }
+            .fx-conv-input, .fx-select-wrap, .fx-conv-select { width: 100%; min-width: 0; }
+            .fx-swap-btn { width: 46px; height: 36px; align-self: center; border-radius: 9999px; }
+            .fx-conv-result { width: 100%; justify-content: center; height: 46px; font-size: 1.08rem; }
             .billing-toggle { flex-wrap: wrap; justify-content: center; }
             .billing-opt { padding: 8px 12px; font-size: 0.8rem; }
             .plan-card { padding: 22px 18px; }
