@@ -92,27 +92,15 @@ class MonthlyTripsWidget extends BaseWidget
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label(__('ui.total_amount'))
                     ->getStateUsing(fn ($record) => $record->total_amount)
-                    ->formatStateUsing(function ($state) {
-                        $currency = Auth::user()->getActiveTenant()?->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    }),
+                    ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
                     ->getStateUsing(fn (Trip $record) => $record->payments->sum('amount'))
-                    ->formatStateUsing(function ($state) {
-                        $currency = Auth::user()->getActiveTenant()?->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    }),
+                    ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
                     ->getStateUsing(fn (Trip $record) => $record->total_amount - $record->payments->sum('amount'))
-                    ->formatStateUsing(function ($state) {
-                        $currency = Auth::user()->getActiveTenant()?->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    })
+                    ->formatStateUsing(fn ($state, Trip $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('status')
                     ->label(__('ui.status'))

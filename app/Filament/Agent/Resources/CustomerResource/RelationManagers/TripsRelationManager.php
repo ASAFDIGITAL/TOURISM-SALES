@@ -45,27 +45,15 @@ class TripsRelationManager extends RelationManager
                     ->sortable(),
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label(__('ui.total_amount'))
-                    ->formatStateUsing(function ($state, $record) {
-                        $currency = $record->tenant->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    }),
+                    ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
                     ->getStateUsing(fn ($record) => $record->payments->sum('amount'))
-                    ->formatStateUsing(function ($state, $record) {
-                        $currency = $record->tenant->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    }),
+                    ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2)),
                 Tables\Columns\TextColumn::make('balance')
                     ->label(__('ui.balance'))
                     ->getStateUsing(fn ($record) => $record->total_amount - $record->payments->sum('amount'))
-                    ->formatStateUsing(function ($state, $record) {
-                        $currency = $record->tenant->currency ?? 'USD';
-                        $symbol = match($currency) { 'ILS' => '₪', 'EUR' => '€', 'GBP' => '£', default => '$' };
-                        return $symbol . ' ' . number_format($state, 2);
-                    })
+                    ->formatStateUsing(fn ($state, $record): string => $record->currency_symbol . ' ' . number_format((float) $state, 2))
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('status')

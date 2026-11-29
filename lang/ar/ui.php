@@ -1005,4 +1005,9 @@ return [
     'choose_document_language' => 'اختر لغة المستند للتحميل',
     'download_itinerary_modal_title' => 'تحميل ملخص الرحلة (PDF)',
     'download_pdf_btn' => 'تحميل PDF',
+    'trip_currency' => 'عملة الرحلة',
+    'payment_currency' => 'عملة الدفع',
+    'initial_payment_section' => 'تحصيل / دفعة أولى (اختياري)',
+    'initial_payment_desc' => 'يمكنك تسجيل دفعة أو عربون مباشرة عند إنشاء الرحلة (ستظهر تلقائياً في مدفوعات الرحلة).',
+    'initial_payment_amount' => 'المبلغ المحصّل الآن',
 ];

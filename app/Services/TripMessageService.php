@@ -364,7 +364,7 @@ class TripMessageService
         $customerName = $trip->customer?->name ?? '';
         $tenantName = $trip->tenant?->name ?? '';
         $tenantPhone = $trip->tenant?->phone ?? '';
-        $symbol = $this->currencySymbol($trip->tenant?->currency ?? 'ILS');
+        $symbol = $this->currencySymbol($trip->resolved_currency);
 
         $total = number_format((float) $trip->total_amount, 2);
         $paid = number_format((float) $trip->paid_amount, 2);

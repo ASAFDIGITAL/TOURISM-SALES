@@ -1007,4 +1007,9 @@ return [
     'choose_document_language' => 'Choose Document Language',
     'download_itinerary_modal_title' => 'Download Trip Summary (PDF)',
     'download_pdf_btn' => 'Download PDF',
+    'trip_currency' => 'Trip Currency',
+    'payment_currency' => 'Payment Currency',
+    'initial_payment_section' => 'Initial Collection / Deposit (Optional)',
+    'initial_payment_desc' => 'Optionally record a deposit or full payment right while creating this trip.',
+    'initial_payment_amount' => 'Amount Collected Now',
 ];

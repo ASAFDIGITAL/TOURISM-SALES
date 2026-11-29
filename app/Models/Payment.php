@@ -16,6 +16,7 @@ class Payment extends Model
         'trip_id',
         'receipt_id',
         'amount',
+        'currency',
         'method',
         'paid_at',
         'cheque_number',
@@ -35,5 +36,17 @@ class Payment extends Model
     public function receipt(): BelongsTo
     {
         return $this->belongsTo(Receipt::class);
+    }
+
+    public function getResolvedCurrencyAttribute(): string
+    {
+        $code = strtoupper((string) ($this->currency ?: ($this->trip?->resolved_currency ?: ($this->tenant?->currency ?: 'ILS'))));
+
+        return in_array($code, ['ILS', 'USD', 'EUR', 'GBP'], true) ? $code : 'ILS';
+    }
+
+    public function getCurrencySymbolAttribute(): string
+    {
+        return Trip::symbolForCurrency($this->resolved_currency);
     }
 }

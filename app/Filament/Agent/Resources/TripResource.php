@@ -157,15 +157,23 @@ class TripResource extends Resource
                                             ])
                                             ->default('draft')
                                             ->required(),
+                                        Forms\Components\Select::make('currency')
+                                            ->label(__('ui.trip_currency'))
+                                            ->options(Trip::currencyOptions())
+                                            ->default(fn (): string => auth()->user()?->getActiveTenant()?->currency ?? 'ILS')
+                                            ->live()
+                                            ->afterStateUpdated(function (?string $state, Set $set): void {
+                                                if (filled($state)) {
+                                                    $set('initial_payment_currency', $state);
+                                                }
+                                            })
+                                            ->required(),
                                         Forms\Components\TextInput::make('total_amount')
                                             ->label(__('ui.total_amount'))
                                             ->numeric()
-                                            ->prefix(fn () => match (auth()->user()->getActiveTenant()?->currency ?? 'USD') {
-                                                'ILS' => '₪',
-                                                'EUR' => '€',
-                                                'GBP' => '£',
-                                                default => '$',
-                                            })
+                                            ->prefix(fn (Get $get): string => Trip::symbolForCurrency(
+                                                $get('currency') ?: (auth()->user()?->getActiveTenant()?->currency ?? 'ILS')
+                                            ))
                                             ->required(),
                                         Forms\Components\TextInput::make('supplier_name')
                                             ->label(__('ui.supplier_name'))
@@ -178,12 +186,9 @@ class TripResource extends Resource
                                             ->numeric()
                                             ->default(0)
                                             ->minValue(0)
-                                            ->prefix(fn () => match (auth()->user()->getActiveTenant()?->currency ?? 'USD') {
-                                                'ILS' => '₪',
-                                                'EUR' => '€',
-                                                'GBP' => '£',
-                                                default => '$',
-                                            })
+                                            ->prefix(fn (Get $get): string => Trip::symbolForCurrency(
+                                                $get('currency') ?: (auth()->user()?->getActiveTenant()?->currency ?? 'ILS')
+                                            ))
                                             ->visible(fn (): bool => auth()->user()?->hasAgentPermission(\App\Models\User::PERM_VIEW_FINANCIAL_STATS) ?? false),
                                         Forms\Components\Select::make('created_by_user_id')
                                             ->label(__('ui.assigned_sales_rep'))
@@ -196,6 +201,49 @@ class TripResource extends Resource
                                             ->default(fn () => auth()->id())
                                             ->searchable()
                                             ->visible(fn (): bool => auth()->user()?->isAgencyOwner() ?? false),
+                                    ]),
+                                Forms\Components\Section::make(__('ui.initial_payment_section'))
+                                    ->description(__('ui.initial_payment_desc'))
+                                    ->icon('heroicon-o-banknotes')
+                                    ->visibleOn('create')
+                                    ->visible(fn (): bool => auth()->user()?->hasAgentPermission(\App\Models\User::PERM_MANAGE_PAYMENTS) ?? false)
+                                    ->collapsible()
+                                    ->schema([
+                                        Forms\Components\Grid::make(4)
+                                            ->schema([
+                                                Forms\Components\TextInput::make('initial_payment_amount')
+                                                    ->label(__('ui.initial_payment_amount'))
+                                                    ->numeric()
+                                                    ->minValue(0)
+                                                    ->prefix(fn (Get $get): string => Trip::symbolForCurrency(
+                                                        $get('initial_payment_currency') ?: ($get('currency') ?: (auth()->user()?->getActiveTenant()?->currency ?? 'ILS'))
+                                                    ))
+                                                    ->placeholder('0.00'),
+                                                Forms\Components\Select::make('initial_payment_currency')
+                                                    ->label(__('ui.payment_currency'))
+                                                    ->options(Trip::currencyOptions())
+                                                    ->default(fn (): string => auth()->user()?->getActiveTenant()?->currency ?? 'ILS')
+                                                    ->live(),
+                                                Forms\Components\Select::make('initial_payment_method')
+                                                    ->label(__('ui.method'))
+                                                    ->options([
+                                                        'credit' => __('ui.credit'),
+                                                        'cash' => __('ui.cash'),
+                                                        'transfer' => __('ui.transfer'),
+                                                        'check' => __('ui.check'),
+                                                    ])
+                                                    ->default('credit')
+                                                    ->live(),
+                                                Forms\Components\DatePicker::make('initial_payment_paid_at')
+                                                    ->label(__('ui.paid_at'))
+                                                    ->default(now())
+                                                    ->native(false),
+                                                Forms\Components\TextInput::make('initial_payment_cheque_number')
+                                                    ->label(__('ui.cheque_number'))
+                                                    ->visible(fn (Get $get): bool => $get('initial_payment_method') === 'check')
+                                                    ->maxLength(255)
+                                                    ->columnSpanFull(),
+                                            ]),
                                     ]),
                                 Forms\Components\Textarea::make('notes')
                                     ->label(__('ui.notes'))
@@ -522,22 +570,17 @@ class TripResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label(__('ui.total_amount'))
-                    ->money(fn ($record) => $record->tenant->currency ?? 'USD', locale: 'en')
+                    ->money(fn (Trip $record) => $record->resolved_currency, locale: 'en')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label(__('ui.paid'))
-                    ->money(fn ($record) => $record->tenant->currency ?? 'USD', locale: 'en')
+                    ->money(fn (Trip $record) => $record->resolved_currency, locale: 'en')
                     ->badge()
                     ->color(fn ($record) => $record->paid_amount >= $record->total_amount ? 'success' : 'warning'),
                 Tables\Columns\TextColumn::make('net_profit')
                     ->label(__('ui.net_profit'))
                     ->state(function (Trip $record): string {
-                        $sym = match ($record->tenant?->currency ?? 'ILS') {
-                            'ILS' => '₪',
-                            'EUR' => '€',
-                            'GBP' => '£',
-                            default => '$',
-                        };
+                        $sym = $record->currency_symbol;
                         $profit = $record->net_profit;
                         $margin = $record->profit_margin;
 

@@ -71,7 +71,7 @@ class ReceiptResource extends Resource
                 Tables\Columns\TextColumn::make('payments_sum_amount')
                     ->label(__('ui.amount'))
                     ->sum('payments', 'amount')
-                    ->money(fn ($record) => $record->tenant->currency ?? 'USD', locale: 'en')
+                    ->money(fn ($record) => $record->payments->first()?->resolved_currency ?? $record->trip?->resolved_currency ?? ($record->tenant?->currency ?? 'ILS'), locale: 'en')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label(__('ui.date_uploaded'))

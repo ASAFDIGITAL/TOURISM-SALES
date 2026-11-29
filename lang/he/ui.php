@@ -1007,4 +1007,9 @@ return [
     'choose_document_language' => 'בחר שפת מסמך להורדה',
     'download_itinerary_modal_title' => 'הורדת מסמך סיכום נסיעה (PDF)',
     'download_pdf_btn' => 'הורד PDF',
+    'trip_currency' => 'מטבע הטיול',
+    'payment_currency' => 'מטבע התשלום',
+    'initial_payment_section' => 'גבייה / תשלום ראשוני (אופציונלי)',
+    'initial_payment_desc' => 'ניתן לרשום תשלום או מקדמה כבר בזמן פתיחת הטיול (יופיע אוטומטית בתשלומים של הטיול).',
+    'initial_payment_amount' => 'סכום שנגבה עכשיו',
 ];

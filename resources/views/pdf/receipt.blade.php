@@ -30,12 +30,10 @@
         }
     }
 
-    $currencySymbol = match ($tenant->currency ?? 'ILS') {
-        'ILS' => '₪',
-        'EUR' => '€',
-        'GBP' => '£',
-        default => '$',
-    };
+    $receiptCurrency = $receipt->payments->first()?->resolved_currency
+        ?? $trip?->resolved_currency
+        ?? ($tenant->currency ?? 'ILS');
+    $currencySymbol = \App\Models\Trip::symbolForCurrency($receiptCurrency);
 
     $thankYouText = match ($lang) {
         'ar' => 'شكراً لتعاملكم معنا',

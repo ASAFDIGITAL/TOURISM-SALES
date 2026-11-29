@@ -27,6 +27,7 @@ class Trip extends Model
         'start_date',
         'end_date',
         'total_amount',
+        'currency',
         'supplier_name',
         'supplier_cost',
         'status',
@@ -128,6 +129,38 @@ class Trip extends Model
     public function reminders()
     {
         return $this->hasMany(Reminder::class);
+    }
+
+    public static function currencyOptions(): array
+    {
+        return [
+            'ILS' => '₪ ILS (שקל)',
+            'USD' => '$ USD (דולר)',
+            'EUR' => '€ EUR (אירו)',
+            'GBP' => '£ GBP (ליש"ט)',
+        ];
+    }
+
+    public static function symbolForCurrency(?string $currency): string
+    {
+        return match (strtoupper((string) $currency)) {
+            'ILS' => '₪',
+            'EUR' => '€',
+            'GBP' => '£',
+            default => '$',
+        };
+    }
+
+    public function getResolvedCurrencyAttribute(): string
+    {
+        $code = strtoupper((string) ($this->currency ?: ($this->tenant?->currency ?: 'ILS')));
+
+        return in_array($code, ['ILS', 'USD', 'EUR', 'GBP'], true) ? $code : 'ILS';
+    }
+
+    public function getCurrencySymbolAttribute(): string
+    {
+        return self::symbolForCurrency($this->resolved_currency);
     }
 
     public function getPaidAmountAttribute()

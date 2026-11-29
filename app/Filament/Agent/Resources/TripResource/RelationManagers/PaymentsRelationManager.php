@@ -57,15 +57,18 @@ class PaymentsRelationManager extends RelationManager
     {
         return $form
             ->schema([
+                Forms\Components\Select::make('currency')
+                    ->label(__('ui.currency'))
+                    ->options(\App\Models\Trip::currencyOptions())
+                    ->default(fn (): string => $this->getOwnerRecord()?->resolved_currency ?? (auth()->user()?->getActiveTenant()?->currency ?? 'ILS'))
+                    ->live()
+                    ->required(),
                 Forms\Components\TextInput::make('amount')
                     ->label(__('ui.amount'))
                     ->numeric()
-                    ->prefix(fn () => match (auth()->user()->getActiveTenant()?->currency ?? 'USD') {
-                        'ILS' => '₪',
-                        'EUR' => '€',
-                        'GBP' => '£',
-                        default => '$',
-                    })
+                    ->prefix(fn (Forms\Get $get): string => \App\Models\Trip::symbolForCurrency(
+                        $get('currency') ?: ($this->getOwnerRecord()?->resolved_currency ?? (auth()->user()?->getActiveTenant()?->currency ?? 'ILS'))
+                    ))
                     ->required(),
                 Forms\Components\Select::make('method')
                     ->label(__('ui.method'))
@@ -75,13 +78,17 @@ class PaymentsRelationManager extends RelationManager
                         'transfer' => __('ui.transfer'),
                         'check' => __('ui.check'),
                     ])
+                    ->default('credit')
+                    ->live()
                     ->required(),
                 Forms\Components\DatePicker::make('paid_at')
                     ->label(__('ui.paid_at'))
                     ->default(now())
+                    ->native(false)
                     ->required(),
                 Forms\Components\TextInput::make('cheque_number')
                     ->label(__('ui.cheque_number'))
+                    ->visible(fn (Forms\Get $get): bool => $get('method') === 'check')
                     ->maxLength(255),
             ]);
     }
@@ -93,8 +100,13 @@ class PaymentsRelationManager extends RelationManager
             ->columns([
                 Tables\Columns\TextColumn::make('amount')
                     ->label(__('ui.amount'))
-                    ->money(fn ($record) => $record->tenant->currency ?? 'USD', locale: 'en')
+                    ->money(fn ($record) => $record->resolved_currency, locale: 'en')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('currency')
+                    ->label(__('ui.currency'))
+                    ->state(fn ($record): string => $record->resolved_currency)
+                    ->badge()
+                    ->color('gray'),
                 Tables\Columns\TextColumn::make('method')
                     ->label(__('ui.method'))
                     ->badge()

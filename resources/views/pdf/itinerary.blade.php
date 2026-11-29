@@ -33,13 +33,8 @@
         }
     }
 
-    $currency = $tenant->currency ?? 'ILS';
-    $sym = match ($currency) {
-        'ILS' => '₪',
-        'EUR' => '€',
-        'GBP' => '£',
-        default => '$',
-    };
+    $currency = $trip->resolved_currency;
+    $sym = $trip->currency_symbol;
 
     $total = (float) $trip->total_amount;
     $paid = (float) $trip->paid_amount;

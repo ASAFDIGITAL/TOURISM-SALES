@@ -1,12 +1,7 @@
 @php
     $isRtl = in_array($locale, ['he', 'ar'], true);
-    $currency = $tenant?->currency ?? 'ILS';
-    $sym = match ($currency) {
-        'ILS' => '₪',
-        'EUR' => '€',
-        'GBP' => '£',
-        default => '$',
-    };
+    $currency = $trip->resolved_currency;
+    $sym = $trip->currency_symbol;
     $flights = is_array($trip->flights) ? $trip->flights : [];
     $hotels = is_array($trip->hotels) ? $trip->hotels : [];
     $passengers = is_array($trip->passengers) ? $trip->passengers : [];
