@@ -144,32 +144,68 @@ class PaymentsRelationManager extends RelationManager
                     }),
             ])
             ->actions([
-                Tables\Actions\Action::make('download_receipt')
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('download_receipt_he')
+                        ->label('עברית (Hebrew)')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function ($record, ReceiptService $service) {
+                            $receipt = $record->receipt;
+                            $content = $service->getPdfContent($receipt, 'he');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$receipt->receipt_number}_he.pdf");
+                        }),
+                    Tables\Actions\Action::make('download_receipt_ar')
+                        ->label('العربية (Arabic)')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function ($record, ReceiptService $service) {
+                            $receipt = $record->receipt;
+                            $content = $service->getPdfContent($receipt, 'ar');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$receipt->receipt_number}_ar.pdf");
+                        }),
+                    Tables\Actions\Action::make('download_receipt_en')
+                        ->label('English')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function ($record, ReceiptService $service) {
+                            $receipt = $record->receipt;
+                            $content = $service->getPdfContent($receipt, 'en');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$receipt->receipt_number}_en.pdf");
+                        }),
+                ])
                     ->label(__('ui.receipt'))
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->visible(fn ($record) => $record->receipt_id !== null)
-                    ->action(function ($record, ReceiptService $service) {
-                        $receipt = $record->receipt;
-                        $content = $service->getPdfContent($receipt);
-                        
-                        return response()->streamDownload(function () use ($content) {
-                            echo $content;
-                        }, "{$receipt->receipt_number}.pdf");
-                    }),
+                    ->color('primary')
+                    ->button()
+                    ->visible(fn ($record) => $record->receipt_id !== null),
                 Tables\Actions\Action::make('generate_receipt')
                     ->label(__('ui.receipt'))
                     ->icon('heroicon-o-document-text')
                     ->hidden(fn ($record) => $record->receipt_id !== null)
                     ->color('info')
-                    ->requiresConfirmation()
                     ->modalHeading(__('ui.generate_receipt_confirmation') ?? 'הנפקת קבלה חדשה')
-                    ->action(function ($record, ReceiptService $service) {
+                    ->form([
+                        Forms\Components\Select::make('lang')
+                            ->label(__('ui.language'))
+                            ->options([
+                                'he' => 'עברית (Hebrew)',
+                                'ar' => 'العربية (Arabic)',
+                                'en' => 'English',
+                            ])
+                            ->default(fn (): string => in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he')
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data, ReceiptService $service) {
+                        $lang = $data['lang'] ?? app()->getLocale();
                         $receipt = $service->generate($record);
-                        $content = $service->getPdfContent($receipt);
-                        
+                        $content = $service->getPdfContent($receipt, $lang);
+
                         return response()->streamDownload(function () use ($content) {
                             echo $content;
-                        }, "{$receipt->receipt_number}.pdf");
+                        }, "{$receipt->receipt_number}_{$lang}.pdf");
                     }),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
@@ -179,8 +215,18 @@ class PaymentsRelationManager extends RelationManager
                     Tables\Actions\BulkAction::make('generate_consolidated_receipt')
                         ->label(__('ui.receipt') . ' (מרוכזת)')
                         ->icon('heroicon-o-document-duplicate')
-                        ->requiresConfirmation()
-                        ->action(function (\Illuminate\Support\Collection $records, ReceiptService $service) {
+                        ->form([
+                            Forms\Components\Select::make('lang')
+                                ->label(__('ui.language'))
+                                ->options([
+                                    'he' => 'עברית (Hebrew)',
+                                    'ar' => 'العربية (Arabic)',
+                                    'en' => 'English',
+                                ])
+                                ->default(fn (): string => in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he')
+                                ->required(),
+                        ])
+                        ->action(function (\Illuminate\Support\Collection $records, array $data, ReceiptService $service) {
                             // Only generate for payments without a receipt
                             $paymentsWithoutReceipt = $records->whereNull('receipt_id');
                             
@@ -192,12 +238,13 @@ class PaymentsRelationManager extends RelationManager
                                 return;
                             }
 
+                            $lang = $data['lang'] ?? app()->getLocale();
                             $receipt = $service->generate($paymentsWithoutReceipt);
-                            $content = $service->getPdfContent($receipt);
+                            $content = $service->getPdfContent($receipt, $lang);
                             
                             return response()->streamDownload(function () use ($content) {
                                 echo $content;
-                            }, "{$receipt->receipt_number}.pdf");
+                            }, "{$receipt->receipt_number}_{$lang}.pdf");
                         })
                         ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),

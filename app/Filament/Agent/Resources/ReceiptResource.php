@@ -99,15 +99,39 @@ class ReceiptResource extends Resource
                     })
             ])
             ->actions([
-                Tables\Actions\Action::make('download')
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('download_he')
+                        ->label('עברית (Hebrew)')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function (Receipt $record, \App\Services\ReceiptService $service) {
+                            $content = $service->getPdfContent($record, 'he');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$record->receipt_number}_he.pdf");
+                        }),
+                    Tables\Actions\Action::make('download_ar')
+                        ->label('العربية (Arabic)')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function (Receipt $record, \App\Services\ReceiptService $service) {
+                            $content = $service->getPdfContent($record, 'ar');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$record->receipt_number}_ar.pdf");
+                        }),
+                    Tables\Actions\Action::make('download_en')
+                        ->label('English')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function (Receipt $record, \App\Services\ReceiptService $service) {
+                            $content = $service->getPdfContent($record, 'en');
+                            return response()->streamDownload(function () use ($content) {
+                                echo $content;
+                            }, "{$record->receipt_number}_en.pdf");
+                        }),
+                ])
                     ->label(__('ui.receipt'))
                     ->icon('heroicon-o-arrow-down-tray')
-                    ->action(function (Receipt $record, \App\Services\ReceiptService $service) {
-                        $content = $service->getPdfContent($record);
-                        return response()->streamDownload(function () use ($content) {
-                            echo $content;
-                        }, "{$record->receipt_number}.pdf");
-                    }),
+                    ->color('primary')
+                    ->button(),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([

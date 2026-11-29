@@ -45,27 +45,45 @@ class ReceiptService
         });
     }
 
-    public function downloadPdf(Receipt $receipt)
+    public function resolveLanguage(Receipt $receipt, ?string $lang = null): string
+    {
+        if (in_array($lang, ['he', 'ar', 'en'], true)) {
+            return $lang;
+        }
+
+        $activeLocale = app()->getLocale();
+        if (in_array($activeLocale, ['he', 'ar', 'en'], true)) {
+            return $activeLocale;
+        }
+
+        $tenantLang = (string) ($receipt->tenant?->language ?? 'he');
+
+        return in_array($tenantLang, ['he', 'ar', 'en'], true) ? $tenantLang : 'he';
+    }
+
+    public function downloadPdf(Receipt $receipt, ?string $lang = null)
     {
         $trip = $receipt->trip;
         $customer = $trip->customer;
         $tenant = $receipt->tenant;
+        $lang = $this->resolveLanguage($receipt, $lang);
 
-        $pdf = Pdf::loadView('pdf.receipt', compact('receipt', 'trip', 'customer', 'tenant'))
+        $pdf = Pdf::loadView('pdf.receipt', compact('receipt', 'trip', 'customer', 'tenant', 'lang'))
             ->setPaper('a4')
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isRemoteEnabled', false);
 
-        return $pdf->download("{$receipt->receipt_number}.pdf");
+        return $pdf->download("{$receipt->receipt_number}_{$lang}.pdf");
     }
 
-    public function getPdfContent(Receipt $receipt)
+    public function getPdfContent(Receipt $receipt, ?string $lang = null)
     {
         $trip = $receipt->trip;
         $customer = $trip->customer;
         $tenant = $receipt->tenant;
+        $lang = $this->resolveLanguage($receipt, $lang);
 
-        return Pdf::loadView('pdf.receipt', compact('receipt', 'trip', 'customer', 'tenant'))
+        return Pdf::loadView('pdf.receipt', compact('receipt', 'trip', 'customer', 'tenant', 'lang'))
             ->setPaper('a4')
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isRemoteEnabled', false)

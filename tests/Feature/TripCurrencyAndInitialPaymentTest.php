@@ -107,8 +107,10 @@ class TripCurrencyAndInitialPaymentTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $itineraryPdf);
 
         $receipt = app(ReceiptService::class)->generate($payment);
-        $receiptPdf = app(ReceiptService::class)->getPdfContent($receipt);
-        $this->assertStringStartsWith('%PDF-', $receiptPdf);
+        foreach (['he', 'ar', 'en'] as $lang) {
+            $receiptPdf = app(ReceiptService::class)->getPdfContent($receipt, $lang);
+            $this->assertStringStartsWith('%PDF-', $receiptPdf);
+        }
     }
 
     public function test_live_exchange_rate_api_conversion_tenant_currencies_and_multilang_sales_report(): void

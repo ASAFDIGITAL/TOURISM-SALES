@@ -1,5 +1,9 @@
 @php
-    $lang = $tenant->language ?: 'he';
+    $lang = (isset($lang) && in_array($lang, ['he', 'ar', 'en'], true))
+        ? $lang
+        : (in_array(app()->getLocale(), ['he', 'ar', 'en'], true)
+            ? app()->getLocale()
+            : ($tenant->language ?: 'he'));
     $isRtl = $lang !== 'en';
     $isLightHeader = ($tenant->pdf_header_theme ?? 'dark') === 'light';
     $useOpenSans = $lang !== 'ar'
@@ -16,7 +20,7 @@
             return '';
         }
 
-        return $isRtl ? \App\Helpers\PdfHelper::fixRtl($text) : $text;
+        return \App\Helpers\PdfHelper::fixForPdf($text, $isRtl);
     };
 
     $logoFullPath = null;
@@ -297,7 +301,7 @@
                 </td>
             @else
                 <td style="text-align: left; width: 62%;">
-                    <div class="agency">{{ $tenant->name }}</div>
+                    <div class="agency">{{ $f($tenant->name) }}</div>
                     <div class="contact">
                         {{ $tenant->email }}@if($tenant->email && $tenant->phone) · @endif{{ $tenant->phone }}
                     </div>
@@ -376,7 +380,7 @@
                             <td>{{ $f($t("ui.{$p->method}")) }}</td>
                             <td>{{ $f($trip?->title ?? '–') }}</td>
                         @else
-                            <td>{{ $trip?->title ?? '–' }}</td>
+                            <td>{{ $f($trip?->title ?? '–') }}</td>
                             <td>{{ $t("ui.{$p->method}") }}</td>
                             <td>{{ $p->cheque_number ?: '–' }}</td>
                             <td class="nowrap">{{ $paidDate }}</td>
@@ -407,7 +411,7 @@
                 </td>
                 <td style="text-align: right; width: 55%; color: #172731;">
                     {{ $thankYouText }}<br>
-                    <strong>{{ $tenant->name }}</strong>
+                    <strong>{{ $f($tenant->name) }}</strong>
                 </td>
             @endif
         </tr>
@@ -425,7 +429,7 @@
                 </td>
             @else
                 <td style="text-align: left; width: 65%;">
-                    {{ $tenant->name }}@if($tenant->name && $tenant->phone) · @endif{{ $tenant->phone }}@if(($tenant->name || $tenant->phone) && $tenant->email) · @endif{{ $tenant->email }}
+                    {{ $f($tenant->name) }}@if($tenant->name && $tenant->phone) · @endif{{ $tenant->phone }}@if(($tenant->name || $tenant->phone) && $tenant->email) · @endif{{ $tenant->email }}
                 </td>
                 <td style="text-align: right; width: 35%;">
                     {{ $issueDateLabel }} {{ $issueDate }}
