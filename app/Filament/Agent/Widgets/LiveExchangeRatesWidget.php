@@ -83,7 +83,11 @@ class LiveExchangeRatesWidget extends Widget
         $numericAmount = max(0, (float) str_replace(',', '', $this->convertAmount));
         $convertedValue = $fx->convert($numericAmount, $this->convertFrom, $this->convertTo);
         $toMeta = ExchangeRateService::getCurrencyMeta($this->convertTo);
-        $converterOptions = $tenant ? $tenant->getCurrencyOptions() : ExchangeRateService::allCurrencyOptions();
+        $converterOptions = [];
+        foreach ($enabled as $code) {
+            $meta = ExchangeRateService::getCurrencyMeta($code);
+            $converterOptions[$code] = "{$meta['flag']} {$code} — {$meta['name']}";
+        }
 
         return [
             'baseMeta' => $baseMeta,

@@ -74,7 +74,7 @@
         }
         .ts-fx-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
             gap: 12px;
         }
         .ts-fx-tile {
@@ -165,29 +165,66 @@
         }
         .ts-fx-input {
             width: 112px;
-            padding: 6px 10px;
-            border-radius: 9px;
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 10px;
             border: 1px solid rgba(148, 163, 184, 0.35);
-            background: transparent;
-            font-size: 0.85rem;
+            background: #ffffff;
+            font-size: 0.86rem;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+        .ts-fx-select-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
         }
         .ts-fx-select {
-            padding: 6px 10px;
-            border-radius: 9px;
+            appearance: none !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            background-image: none !important;
+            height: 38px;
+            min-width: 185px;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            padding-inline-start: 12px !important;
+            padding-inline-end: 34px !important;
+            border-radius: 10px;
             border: 1px solid rgba(148, 163, 184, 0.35);
-            background: transparent;
-            font-size: 0.82rem;
+            background-color: #ffffff !important;
+            font-size: 0.83rem;
             font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+        }
+        .ts-fx-select-chevron {
+            position: absolute;
+            inset-inline-end: 10px;
+            width: 15px;
+            height: 15px;
+            color: #64748b;
+            pointer-events: none;
         }
         .dark .ts-fx-select, .dark .ts-fx-input {
-            background: rgb(30, 41, 59);
+            background-color: rgb(30, 41, 59) !important;
+            border-color: rgba(148, 163, 184, 0.25);
             color: #f8fafc;
         }
+        .ts-fx-swap-btn {
+            height: 38px;
+            width: 38px;
+            padding: 0;
+            justify-content: center;
+            border-radius: 10px;
+        }
         .ts-fx-result {
-            padding: 6px 14px;
-            border-radius: 9px;
+            height: 38px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 14px;
+            border-radius: 10px;
             background: rgba(245, 158, 11, 0.14);
             border: 1px solid rgba(245, 158, 11, 0.38);
             font-size: 0.92rem;
@@ -263,21 +300,31 @@
                 dir="ltr"
             />
 
-            <select wire:model.live="convertFrom" class="ts-fx-select">
-                @foreach ($converterOptions as $code => $label)
-                    <option value="{{ $code }}">{{ $label }}</option>
-                @endforeach
-            </select>
+            <div class="ts-fx-select-wrap">
+                <select wire:model.live="convertFrom" class="ts-fx-select">
+                    @foreach ($converterOptions as $code => $label)
+                        <option value="{{ $code }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                <svg class="ts-fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+            </div>
 
-            <button type="button" wire:click="swapCurrencies" class="ts-fx-btn" title="Swap" style="padding: 6px 9px;">
+            <button type="button" wire:click="swapCurrencies" class="ts-fx-btn ts-fx-swap-btn" title="Swap">
                 ⇄
             </button>
 
-            <select wire:model.live="convertTo" class="ts-fx-select">
-                @foreach ($converterOptions as $code => $label)
-                    <option value="{{ $code }}">{{ $label }}</option>
-                @endforeach
-            </select>
+            <div class="ts-fx-select-wrap">
+                <select wire:model.live="convertTo" class="ts-fx-select">
+                    @foreach ($converterOptions as $code => $label)
+                        <option value="{{ $code }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                <svg class="ts-fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+            </div>
 
             <span class="ts-fx-result" dir="ltr">= {{ $convertedFormatted }}</span>
         </div>
