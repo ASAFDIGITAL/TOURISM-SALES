@@ -46,13 +46,18 @@ class WebPushService
             'dir' => in_array($lang, ['he', 'ar'], true) ? 'rtl' : 'ltr',
         ], JSON_UNESCAPED_UNICODE);
 
+        $httpClient = new \GuzzleHttp\Client([
+            'timeout' => 4,
+            'connect_timeout' => 2,
+        ]);
+
         $webPush = new WebPush([
             'VAPID' => [
                 'subject' => $subject,
                 'publicKey' => $publicKey,
                 'privateKey' => $privateKey,
             ],
-        ], [], 3);
+        ], [], $httpClient);
 
         foreach ($subscriptions as $sub) {
             $webPush->queueNotification(
