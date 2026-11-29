@@ -111,6 +111,23 @@ class TravelPackagesFeatureTest extends TestCase
         }
         $this->assertTrue($bizTenant->hasMonthlyPackageQuota());
         $this->assertTrue(TravelPackageResource::canCreate());
+
+        // Verify CreateTravelPackage page renders the 1-click AI image prompt helper
+        Livewire::test(\App\Filament\Agent\Resources\TravelPackageResource\Pages\CreateTravelPackage::class)
+            ->assertOk()
+            ->assertSee('copyPrompt', false);
+
+        $prompts = TravelPackage::buildImagePrompts([
+            'title' => 'Dubai 5-Star Weekend',
+            'destination' => 'דובאי, איחוד האמירויות',
+            'price' => 1500,
+            'currency' => 'USD',
+            'language' => 'ar',
+        ], $bizTenant);
+        $this->assertStringContainsString('Dubai', $prompts['hero']);
+        $this->assertStringContainsString('STRICTLY NO text', $prompts['hero']);
+        $this->assertStringContainsString('$1,500', $prompts['poster']);
+        $this->assertStringContainsString('Arabic', $prompts['poster']);
     }
 
     public function test_public_package_page_whatsapp_button_lead_registration_and_trip_autofill(): void

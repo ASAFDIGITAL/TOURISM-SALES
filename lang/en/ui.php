@@ -1100,4 +1100,10 @@ return [
     'package_loaded_into_trip_toast' => 'Package details (flights, airports & hotel) loaded automatically!',
     'package_default_language' => 'Default Package Page Language',
     'package_default_language_helper' => 'The language customers will see automatically when opening this package link.',
+    'package_ai_prompt_title' => 'Ready Prompt for Package Image Design',
+    'package_prompt_mode_hero' => 'Clean Page Cover (No Text)',
+    'package_prompt_mode_poster' => 'Promo Poster (With Price & Text)',
+    'package_copy_prompt_btn' => 'Copy Prompt',
+    'package_prompt_copied' => 'Prompt Copied!',
+    'package_ai_prompt_hint' => 'Auto-generated from your package details (destination, price, dates & hotel). Copy and paste into ChatGPT, Gemini, or Midjourney to generate a stunning cover image in seconds.',
 ];

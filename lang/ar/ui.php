@@ -1098,4 +1098,10 @@ return [
     'package_loaded_into_trip_toast' => 'تم تحميل تفاصيل الباقة (الطيران، المطارات والفندق) تلقائياً في النموذج!',
     'package_default_language' => 'اللغة الافتراضية لصفحة الباقة',
     'package_default_language_helper' => 'اللغة التي ستُفتح بها صفحة الباقة تلقائياً عندما يضغط العملاء على الرابط.',
+    'package_ai_prompt_title' => 'برومبت جاهز لتصميم صورة الباقة',
+    'package_prompt_mode_hero' => 'صورة خلفية للصفحة (بدون نص)',
+    'package_prompt_mode_poster' => 'بوستر إعلاني (مع السعر والنص)',
+    'package_copy_prompt_btn' => 'نسخ البرومبت',
+    'package_prompt_copied' => 'تم النسخ بنجاح!',
+    'package_ai_prompt_hint' => 'يُبنى البرومبت تلقائياً من تفاصيل الباقة (الوجهة، السعر، التواريخ والفندق). انسخه والصقه في ChatGPT أو Gemini أو Midjourney لتوليد صورة احترافية خلال ثوانٍ.',
 ];

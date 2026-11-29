@@ -78,40 +78,33 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            padding: 14px 18px 0;
-            position: relative;
-            z-index: 4;
-        }
-        .hero-with-img .hero-overlay-bar {
-            position: absolute;
-            top: 0;
-            inset-inline: 0;
-            padding: 14px 16px;
+            padding: 12px 18px;
+            background: #0b1320;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
         .agency-pill {
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            padding: 5px 12px;
-            border-radius: 9999px;
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
             color: #ffffff;
-            font-size: 0.78rem;
-            font-weight: 700;
+            font-size: 0.86rem;
+            font-weight: 800;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .lang-switch {
             display: inline-flex;
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 9px;
             padding: 3px;
             gap: 2px;
         }
         .lang-switch a {
-            color: #e2e8f0;
+            color: #cbd5e1;
             text-decoration: none;
             font-size: 0.72rem;
             font-weight: 700;
@@ -122,29 +115,19 @@
         .hero-media {
             position: relative;
             width: 100%;
-            height: 360px;
             background: #0f172a;
             overflow: hidden;
         }
         .hero-media img {
             width: 100%;
-            height: 100%;
+            height: auto;
+            max-height: 480px;
             object-fit: cover;
             display: block;
         }
-        .hero-media::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.12) 45%, rgba(15, 23, 42, 0.92) 100%);
-        }
         .hero-content {
-            padding: 26px 28px 28px;
+            padding: 22px 24px 24px;
             position: relative;
-        }
-        .hero-with-img .hero-content {
-            margin-top: -110px;
-            z-index: 2;
         }
         .hero-top-row {
             display: flex;
@@ -363,9 +346,8 @@
         @media (max-width: 820px) {
             .layout-grid { grid-template-columns: minmax(0, 1fr); }
             .form-card { position: static; }
-            .hero-media { height: 270px; }
-            .hero-with-img .hero-content { margin-top: -76px; }
-            .hero-content { padding: 18px 18px 22px; }
+            .hero-media img { max-height: 360px; }
+            .hero-content { padding: 18px 18px 20px; }
             .price-pill { width: 100%; }
         }
     </style>

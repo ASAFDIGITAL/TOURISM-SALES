@@ -1100,4 +1100,10 @@ return [
     'package_loaded_into_trip_toast' => 'פרטי החבילה (טיסות, שדות תעופה ומלון) נטענו אוטומטית לטופס!',
     'package_default_language' => 'שפת ברירת מחדל לדף החבילה',
     'package_default_language_helper' => 'באיזו שפה ייפתח דף החבילה אוטומטית כשהלקוחות ילחצו על הקישור.',
+    'package_ai_prompt_title' => 'פרומפט מוכן לעיצוב תמונת החבילה',
+    'package_prompt_mode_hero' => 'תמונת רקע לדף (ללא טקסט)',
+    'package_prompt_mode_poster' => 'פוסטר פרסומי (עם מחיר וטקסט)',
+    'package_copy_prompt_btn' => 'העתק פרומפט',
+    'package_prompt_copied' => 'הפרומפט הועתק!',
+    'package_ai_prompt_hint' => 'הפרומפט נבנה אוטומטית מפרטי החבילה (יעד, מחיר, תאריכים ומלון). העתק והדבק ב-ChatGPT, Gemini או Midjourney כדי ליצור תמונה מדהימה תוך שניות.',
 ];

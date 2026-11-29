@@ -103,6 +103,7 @@ class TravelPackageResource extends Resource
                                         Forms\Components\TextInput::make('title')
                                             ->label(__('ui.package_title'))
                                             ->placeholder(__('ui.package_title_placeholder'))
+                                            ->live(onBlur: true)
                                             ->required()
                                             ->maxLength(255)
                                             ->columnSpan(['default' => 3, 'md' => 2]),
@@ -116,6 +117,7 @@ class TravelPackageResource extends Resource
                                         Forms\Components\Select::make('destination')
                                             ->label(__('ui.destination'))
                                             ->searchable()
+                                            ->live()
                                             ->options(fn (): array => app(AviationDirectoryService::class)->searchDestinations('', 30))
                                             ->getSearchResultsUsing(fn (string $search): array => app(AviationDirectoryService::class)->searchDestinations($search, 25))
                                             ->getOptionLabelUsing(fn ($value): ?string => $value ? (string) $value : null)
@@ -173,6 +175,7 @@ class TravelPackageResource extends Resource
                                             ->default(fn (): string => in_array(app()->getLocale(), ['he', 'ar', 'en'], true)
                                                 ? app()->getLocale()
                                                 : (auth()->user()?->getActiveTenant()?->language ?? 'he'))
+                                            ->live()
                                             ->required(),
 
                                         Forms\Components\TextInput::make('price')
@@ -180,6 +183,7 @@ class TravelPackageResource extends Resource
                                             ->numeric()
                                             ->minValue(0)
                                             ->default(0)
+                                            ->live(onBlur: true)
                                             ->prefix(fn (Get $get): string => Trip::symbolForCurrency(
                                                 $get('currency') ?: (auth()->user()?->getActiveTenant()?->currency ?? 'ILS')
                                             ))
@@ -189,11 +193,13 @@ class TravelPackageResource extends Resource
                                             ->label(__('ui.package_nights'))
                                             ->numeric()
                                             ->minValue(1)
-                                            ->maxValue(90),
+                                            ->maxValue(90)
+                                            ->live(onBlur: true),
 
                                         Forms\Components\TextInput::make('price_note')
                                             ->label(__('ui.package_price_note'))
                                             ->placeholder(__('ui.package_price_note_placeholder'))
+                                            ->live(onBlur: true)
                                             ->maxLength(160)
                                             ->columnSpan(['default' => 3, 'md' => 1]),
 
@@ -214,6 +220,25 @@ class TravelPackageResource extends Resource
                                             ))
                                             ->visible(fn (): bool => auth()->user()?->hasAgentPermission(User::PERM_VIEW_FINANCIAL_STATS) ?? false),
                                     ]),
+
+                                Forms\Components\Placeholder::make('image_design_prompt')
+                                    ->hiddenLabel()
+                                    ->content(fn (Get $get) => view('filament.agent.components.package-image-prompt-helper', [
+                                        'prompts' => TravelPackage::buildImagePrompts([
+                                            'title' => $get('title'),
+                                            'destination' => $get('destination'),
+                                            'start_date' => $get('start_date'),
+                                            'end_date' => $get('end_date'),
+                                            'nights' => $get('nights'),
+                                            'price' => $get('price'),
+                                            'currency' => $get('currency'),
+                                            'price_note' => $get('price_note'),
+                                            'language' => $get('language'),
+                                            'includes' => $get('includes'),
+                                            'hotels' => $get('hotels'),
+                                        ], auth()->user()?->getActiveTenant()),
+                                    ]))
+                                    ->columnSpanFull(),
 
                                 Forms\Components\FileUpload::make('image_path')
                                     ->label(__('ui.package_cover_image'))
