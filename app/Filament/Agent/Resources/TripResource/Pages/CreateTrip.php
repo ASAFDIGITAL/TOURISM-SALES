@@ -3,7 +3,9 @@
 namespace App\Filament\Agent\Resources\TripResource\Pages;
 
 use App\Filament\Agent\Resources\TripResource;
+use App\Models\PackageLead;
 use App\Models\Payment;
+use App\Models\TravelPackage;
 use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
 
@@ -15,6 +17,37 @@ class CreateTrip extends CreateRecord
      * @var array<string, mixed>|null
      */
     protected ?array $initialPaymentData = null;
+
+    public ?int $sourceLeadId = null;
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $prefill = [];
+
+        $packageId = request()->integer('package_id');
+        if ($packageId > 0) {
+            $package = TravelPackage::query()->find($packageId);
+            if ($package) {
+                $prefill = array_merge($prefill, $package->toTripFormPayload());
+            }
+        }
+
+        $customerId = request()->integer('customer_id');
+        if ($customerId > 0) {
+            $prefill['customer_id'] = $customerId;
+        }
+
+        $leadId = request()->integer('lead_id');
+        if ($leadId > 0) {
+            $this->sourceLeadId = $leadId;
+        }
+
+        if ($prefill !== []) {
+            $this->form->fill(array_merge($this->form->getRawState(), $prefill));
+        }
+    }
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
@@ -56,6 +89,15 @@ class CreateTrip extends CreateRecord
             Payment::create(array_merge($this->initialPaymentData, [
                 'trip_id' => $this->record->id,
             ]));
+        }
+
+        if ($this->sourceLeadId && $this->record) {
+            PackageLead::query()
+                ->where('id', $this->sourceLeadId)
+                ->update([
+                    'trip_id' => $this->record->id,
+                    'status' => PackageLead::STATUS_CONVERTED,
+                ]);
         }
     }
 }

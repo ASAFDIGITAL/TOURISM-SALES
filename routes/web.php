@@ -7,6 +7,7 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\PayPlusController;
+use App\Http\Controllers\PublicPackageController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\TenantImpersonationController;
 use App\Http\Controllers\TripPortalController;
@@ -83,6 +84,14 @@ Route::prefix('t/{token}')->where(['token' => '[A-Za-z0-9]+'])->name('trip.porta
     Route::post('/approve-quote', [TripPortalController::class, 'approveQuote'])
         ->middleware('throttle:10,1')
         ->name('approve-quote');
+});
+
+// Public Branded Travel Package Showcase & Lead Registration
+Route::prefix('p/{token}')->where(['token' => '[A-Za-z0-9]+'])->name('package.public.')->group(function () {
+    Route::get('/', [PublicPackageController::class, 'show'])->name('show');
+    Route::post('/register', [PublicPackageController::class, 'register'])
+        ->middleware('throttle:10,1')
+        ->name('register');
 });
 
 Route::middleware(['auth'])->prefix('billing/payplus')->name('payplus.')->group(function () {

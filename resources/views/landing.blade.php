@@ -989,6 +989,18 @@
                                 </li>
                             @endif
                             <li>
+                                <span class="plan-check">✓</span>
+                                <span>
+                                    @if ($plan->monthly_package_limit === null)
+                                        {{ __('ui.plan_feat_packages_unlimited') }}
+                                    @elseif ((int) $plan->monthly_package_limit === 1)
+                                        {{ __('ui.plan_feat_packages_single') }}
+                                    @else
+                                        {{ __('ui.plan_feat_packages_limited', ['count' => $plan->monthly_package_limit]) }}
+                                    @endif
+                                </span>
+                            </li>
+                            <li>
                                 <span class="plan-check">{{ $plan->can_use_employee_reports ? '✓' : '•' }}</span>
                                 <span style="{{ $plan->can_use_employee_reports ? '' : 'opacity:0.65;' }}">
                                     {{ $plan->can_use_employee_reports ? __('ui.plan_feat_emp_reports_yes') : __('ui.plan_feat_emp_reports_no') }}

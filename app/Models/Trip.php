@@ -22,6 +22,7 @@ class Trip extends Model
         'tenant_id',
         'created_by_user_id',
         'customer_id',
+        'travel_package_id',
         'title',
         'destination',
         'start_date',
@@ -114,6 +115,11 @@ class Trip extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function travelPackage()
+    {
+        return $this->belongsTo(TravelPackage::class);
     }
 
     public function payments()

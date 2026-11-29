@@ -6,16 +6,19 @@ use App\Filament\Agent\Resources\TripResource\Pages;
 use App\Filament\Agent\Resources\TripResource\RelationManagers;
 use App\Models\Customer;
 use App\Models\Hotel;
+use App\Models\TravelPackage;
 use App\Models\Trip;
 use App\Services\AviationDirectoryService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class TripResource extends Resource
 {
@@ -68,6 +71,63 @@ class TripResource extends Resource
                     ->tabs([
                         Forms\Components\Tabs\Tab::make(__('ui.basic_info') ?? 'פרטים כלליים')
                             ->schema([
+                                Forms\Components\Select::make('travel_package_id')
+                                    ->label(__('ui.load_from_travel_package'))
+                                    ->helperText(__('ui.load_from_travel_package_helper'))
+                                    ->placeholder(__('ui.load_from_travel_package_placeholder'))
+                                    ->searchable()
+                                    ->preload()
+                                    ->options(fn (): array => TravelPackage::query()
+                                        ->where('is_active', true)
+                                        ->orderByDesc('id')
+                                        ->get()
+                                        ->mapWithKeys(fn (TravelPackage $pkg): array => [
+                                            $pkg->id => "{$pkg->title} — {$pkg->formatted_price}" . ($pkg->destination ? " ({$pkg->destination})" : ''),
+                                        ])
+                                        ->all())
+                                    ->visible(fn (string $operation): bool => $operation === 'create'
+                                        && TravelPackage::query()->where('is_active', true)->exists())
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, Set $set): void {
+                                        if (blank($state)) {
+                                            return;
+                                        }
+
+                                        $package = TravelPackage::query()->find((int) $state);
+                                        if (! $package) {
+                                            return;
+                                        }
+
+                                        $payload = $package->toTripFormPayload();
+                                        $set('title', $payload['title']);
+                                        $set('destination', $payload['destination']);
+                                        $set('start_date', $payload['start_date']);
+                                        $set('end_date', $payload['end_date']);
+                                        $set('currency', $payload['currency']);
+                                        $set('initial_payment_currency', $payload['initial_payment_currency']);
+                                        $set('total_amount', $payload['total_amount']);
+                                        $set('supplier_name', $payload['supplier_name']);
+                                        $set('supplier_cost', $payload['supplier_cost']);
+                                        $set('trip_summary', $payload['trip_summary']);
+
+                                        $keyedHotels = [];
+                                        foreach ($payload['hotels'] as $hotelRow) {
+                                            $keyedHotels[(string) Str::uuid()] = $hotelRow;
+                                        }
+                                        $set('hotels', $keyedHotels);
+
+                                        $keyedFlights = [];
+                                        foreach ($payload['flights'] as $flightRow) {
+                                            $keyedFlights[(string) Str::uuid()] = $flightRow;
+                                        }
+                                        $set('flights', $keyedFlights);
+
+                                        Notification::make()
+                                            ->success()
+                                            ->title(__('ui.package_loaded_into_trip_toast'))
+                                            ->send();
+                                    })
+                                    ->columnSpanFull(),
                                 Forms\Components\Grid::make(3)
                                     ->schema([
                                         Forms\Components\Select::make('customer_id')

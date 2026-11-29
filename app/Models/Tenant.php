@@ -267,6 +267,68 @@ class Tenant extends Model
         return $this->canUseChannel('sms') && $this->hasMonthlySmsQuota();
     }
 
+    /**
+     * Monthly Travel Package creation limit based on the tenant's plan:
+     * - Start (basic): 1 / month
+     * - Pro (pro): 7 / month
+     * - Business (business): null (unlimited)
+     */
+    public function getMonthlyPackageLimit(): ?int
+    {
+        $plan = $this->plan;
+        if (! $plan) {
+            return 1;
+        }
+
+        if ($plan->monthly_package_limit !== null) {
+            return max(0, (int) $plan->monthly_package_limit);
+        }
+
+        // Business plan (or any plan explicitly left null) is unlimited; fallback guard by slug just in case
+        return match ($plan->slug) {
+            'basic' => 1,
+            'pro' => 7,
+            default => null,
+        };
+    }
+
+    public function getMonthlyPackageCreatedCount(?\Carbon\Carbon $month = null): int
+    {
+        $target = $month ? $month->copy() : now();
+
+        return TravelPackage::withoutGlobalScopes()
+            ->where('tenant_id', $this->id)
+            ->whereBetween('created_at', [
+                $target->copy()->startOfMonth(),
+                $target->copy()->endOfMonth(),
+            ])
+            ->count();
+    }
+
+    public function getRemainingMonthlyPackages(): ?int
+    {
+        $limit = $this->getMonthlyPackageLimit();
+
+        return $limit === null ? null : max(0, $limit - $this->getMonthlyPackageCreatedCount());
+    }
+
+    public function hasMonthlyPackageQuota(): bool
+    {
+        $limit = $this->getMonthlyPackageLimit();
+
+        return $limit === null || $this->getMonthlyPackageCreatedCount() < $limit;
+    }
+
+    public function travelPackages()
+    {
+        return $this->hasMany(TravelPackage::class);
+    }
+
+    public function packageLeads()
+    {
+        return $this->hasMany(PackageLead::class);
+    }
+
     public function users()
     {
         return $this->hasMany(User::class);

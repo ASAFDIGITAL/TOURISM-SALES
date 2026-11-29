@@ -165,8 +165,14 @@ class PlanResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->placeholder('50'),
+                        Forms\Components\TextInput::make('monthly_package_limit')
+                            ->label(__('ui.monthly_package_limit_label'))
+                            ->helperText(__('ui.leave_empty_unlimited'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->placeholder('7'),
                     ])
-                    ->columns(2),
+                    ->columns(3),
             ]);
     }
 
@@ -199,6 +205,11 @@ class PlanResource extends Resource
                     ->formatStateUsing(fn ($state): string => $state !== null ? (string) $state : '∞')
                     ->badge()
                     ->color('warning'),
+                Tables\Columns\TextColumn::make('monthly_package_limit')
+                    ->label(__('ui.monthly_package_limit_short'))
+                    ->formatStateUsing(fn ($state): string => $state !== null ? (string) $state : '∞')
+                    ->badge()
+                    ->color('success'),
                 Tables\Columns\TextColumn::make('trial_days')
                     ->label(__('ui.trial_days'))
                     ->suffix(' ' . __('ui.days_short')),
