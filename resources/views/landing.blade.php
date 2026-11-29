@@ -765,10 +765,10 @@
             </a>
 
             <nav class="nav-links">
-                <a href="#currencies">{{ __('ui.landing_nav_currencies') }}</a>
                 <a href="#features">{{ __('ui.landing_nav_features') }}</a>
                 <a href="#pricing">{{ __('ui.landing_nav_pricing') }}</a>
                 <a href="#faq">{{ __('ui.landing_nav_faq') }}</a>
+                <a href="#currencies">{{ __('ui.landing_nav_currencies') }}</a>
             </nav>
 
             <div class="nav-actions">
@@ -849,114 +849,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
-
-    {{-- Live Currencies & Instant Converter --}}
-    <section id="currencies" class="section section-alt">
-        <div class="container">
-            <div class="section-head" style="margin-bottom: 34px;">
-                <span class="section-eyebrow">💱 {{ __('ui.landing_currencies_eyebrow') }}</span>
-                <h2>{{ __('ui.landing_currencies_title') }}</h2>
-                <p>{{ __('ui.landing_currencies_desc') }}</p>
-                <div class="fx-live-strip">
-                    <span class="fx-live-dot"></span>
-                    <span>{{ __('ui.landing_currencies_live_badge') }}</span>
-                </div>
-            </div>
-
-            <div class="fx-cards-grid">
-                @foreach ($featuredCurrencies as $card)
-                    <button
-                        type="button"
-                        class="fx-rate-card js-fx-card {{ $card['code'] === 'USD' ? 'is-active' : '' }}"
-                        data-code="{{ $card['code'] }}"
-                        onclick="selectLandingCurrency('{{ $card['code'] }}')"
-                    >
-                        <div
-                            class="fx-icon-box"
-                            style="background: {{ $card['color'] }}18; color: {{ $card['color'] }}; border: 1px solid {{ $card['color'] }}35;"
-                        >
-                            <span class="fx-icon-flag">{{ $card['flag'] }}</span>
-                            <span class="fx-icon-sym" dir="ltr">{{ $card['symbol'] }}</span>
-                        </div>
-                        <div class="fx-card-body">
-                            <div class="fx-card-top">
-                                <span class="fx-card-code">{{ $card['code'] }}</span>
-                                <span class="fx-card-rate" dir="ltr">{{ $card['rate_formatted'] }}</span>
-                            </div>
-                            <div class="fx-card-sub">
-                                <span class="fx-card-name">{{ $card['name'] }}</span>
-                                <span dir="ltr" style="opacity: 0.75; white-space: nowrap;">{{ $card['pair_label'] }}</span>
-                            </div>
-                        </div>
-                    </button>
-                @endforeach
-            </div>
-
-            {{-- Interactive Quick Currency Converter --}}
-            <div class="fx-converter-box">
-                <div class="fx-conv-heading">
-                    <span>💱</span>
-                    <span>{{ __('ui.quick_currency_converter') }}</span>
-                </div>
-
-                <div class="fx-conv-controls">
-                    <input
-                        type="number"
-                        id="landingFxAmount"
-                        value="100"
-                        min="0"
-                        step="any"
-                        class="fx-conv-input"
-                        dir="ltr"
-                        oninput="recalcLandingFx()"
-                    />
-
-                    <div class="fx-select-wrap">
-                        <select id="landingFxFrom" class="fx-conv-select" onchange="recalcLandingFx()">
-                            @foreach ($allCurrencies as $code => $item)
-                                <option value="{{ $code }}" @selected($code === 'USD')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
-                            @endforeach
-                        </select>
-                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-
-                    <button type="button" class="fx-swap-btn" onclick="swapLandingFx()" title="Swap">⇄</button>
-
-                    <div class="fx-select-wrap">
-                        <select id="landingFxTo" class="fx-conv-select" onchange="recalcLandingFx()">
-                            @foreach ($allCurrencies as $code => $item)
-                                <option value="{{ $code }}" @selected($code === 'ILS')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
-                            @endforeach
-                        </select>
-                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-
-                    <span id="landingFxResult" class="fx-conv-result" dir="ltr">= ₪0.00</span>
-                </div>
-            </div>
-
-            @if (count($extraCurrencies) > 0)
-                <div class="fx-extra-wrap">
-                    <span class="fx-extra-label">{{ __('ui.landing_currencies_more_supported') }}</span>
-                    @foreach ($extraCurrencies as $extra)
-                        <button
-                            type="button"
-                            class="fx-pill"
-                            title="{{ $extra['name'] }}"
-                            onclick="selectLandingCurrency('{{ $extra['code'] }}')"
-                        >
-                            <span>{{ $extra['flag'] }}</span>
-                            <span>{{ $extra['code'] }}</span>
-                        </button>
-                    @endforeach
-                </div>
-            @endif
         </div>
     </section>
 
@@ -1167,6 +1059,114 @@
                     <a href="tel:+{{ $contactPhoneIntl }}" class="btn btn-outline-light btn-lg" dir="ltr">📞 {{ $contactPhoneDisplay }}</a>
                 </div>
             </div>
+        </div>
+    </section>
+
+    {{-- Live Currencies & Instant Converter --}}
+    <section id="currencies" class="section section-alt">
+        <div class="container">
+            <div class="section-head" style="margin-bottom: 34px;">
+                <span class="section-eyebrow">💱 {{ __('ui.landing_currencies_eyebrow') }}</span>
+                <h2>{{ __('ui.landing_currencies_title') }}</h2>
+                <p>{{ __('ui.landing_currencies_desc') }}</p>
+                <div class="fx-live-strip">
+                    <span class="fx-live-dot"></span>
+                    <span>{{ __('ui.landing_currencies_live_badge') }}</span>
+                </div>
+            </div>
+
+            <div class="fx-cards-grid">
+                @foreach ($featuredCurrencies as $card)
+                    <button
+                        type="button"
+                        class="fx-rate-card js-fx-card {{ $card['code'] === 'USD' ? 'is-active' : '' }}"
+                        data-code="{{ $card['code'] }}"
+                        onclick="selectLandingCurrency('{{ $card['code'] }}')"
+                    >
+                        <div
+                            class="fx-icon-box"
+                            style="background: {{ $card['color'] }}18; color: {{ $card['color'] }}; border: 1px solid {{ $card['color'] }}35;"
+                        >
+                            <span class="fx-icon-flag">{{ $card['flag'] }}</span>
+                            <span class="fx-icon-sym" dir="ltr">{{ $card['symbol'] }}</span>
+                        </div>
+                        <div class="fx-card-body">
+                            <div class="fx-card-top">
+                                <span class="fx-card-code">{{ $card['code'] }}</span>
+                                <span class="fx-card-rate" dir="ltr">{{ $card['rate_formatted'] }}</span>
+                            </div>
+                            <div class="fx-card-sub">
+                                <span class="fx-card-name">{{ $card['name'] }}</span>
+                                <span dir="ltr" style="opacity: 0.75; white-space: nowrap;">{{ $card['pair_label'] }}</span>
+                            </div>
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+
+            {{-- Interactive Quick Currency Converter --}}
+            <div class="fx-converter-box">
+                <div class="fx-conv-heading">
+                    <span>💱</span>
+                    <span>{{ __('ui.quick_currency_converter') }}</span>
+                </div>
+
+                <div class="fx-conv-controls">
+                    <input
+                        type="number"
+                        id="landingFxAmount"
+                        value="100"
+                        min="0"
+                        step="any"
+                        class="fx-conv-input"
+                        dir="ltr"
+                        oninput="recalcLandingFx()"
+                    />
+
+                    <div class="fx-select-wrap">
+                        <select id="landingFxFrom" class="fx-conv-select" onchange="recalcLandingFx()">
+                            @foreach ($allCurrencies as $code => $item)
+                                <option value="{{ $code }}" @selected($code === 'USD')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+
+                    <button type="button" class="fx-swap-btn" onclick="swapLandingFx()" title="Swap">⇄</button>
+
+                    <div class="fx-select-wrap">
+                        <select id="landingFxTo" class="fx-conv-select" onchange="recalcLandingFx()">
+                            @foreach ($allCurrencies as $code => $item)
+                                <option value="{{ $code }}" @selected($code === 'ILS')>{{ $item['flag'] }} {{ $code }} — {{ $item['name'] }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="fx-select-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+
+                    <span id="landingFxResult" class="fx-conv-result" dir="ltr">= ₪0.00</span>
+                </div>
+            </div>
+
+            @if (count($extraCurrencies) > 0)
+                <div class="fx-extra-wrap">
+                    <span class="fx-extra-label">{{ __('ui.landing_currencies_more_supported') }}</span>
+                    @foreach ($extraCurrencies as $extra)
+                        <button
+                            type="button"
+                            class="fx-pill"
+                            title="{{ $extra['name'] }}"
+                            onclick="selectLandingCurrency('{{ $extra['code'] }}')"
+                        >
+                            <span>{{ $extra['flag'] }}</span>
+                            <span>{{ $extra['code'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </section>
 
