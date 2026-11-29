@@ -1,7 +1,26 @@
 <x-filament-panels::page>
     <div class="space-y-6">
+        <style>
+            .ts-sales-filters-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 14px;
+                align-items: end;
+            }
+            @media (max-width: 960px) {
+                .ts-sales-filters-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+            @media (max-width: 640px) {
+                .ts-sales-filters-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+
         <x-filament::section>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div class="ts-sales-filters-grid">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                         {{ __('ui.from_date') }}
