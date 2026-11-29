@@ -221,33 +221,35 @@ class TravelPackageResource extends Resource
                                             ->visible(fn (): bool => auth()->user()?->hasAgentPermission(User::PERM_VIEW_FINANCIAL_STATS) ?? false),
                                     ]),
 
-                                Forms\Components\Placeholder::make('image_design_prompt')
-                                    ->hiddenLabel()
-                                    ->content(fn (Get $get) => view('filament.agent.components.package-image-prompt-helper', [
-                                        'prompts' => TravelPackage::buildImagePrompts([
-                                            'title' => $get('title'),
-                                            'destination' => $get('destination'),
-                                            'start_date' => $get('start_date'),
-                                            'end_date' => $get('end_date'),
-                                            'nights' => $get('nights'),
-                                            'price' => $get('price'),
-                                            'currency' => $get('currency'),
-                                            'price_note' => $get('price_note'),
-                                            'language' => $get('language'),
-                                            'includes' => $get('includes'),
-                                            'hotels' => $get('hotels'),
-                                        ], auth()->user()?->getActiveTenant()),
-                                    ]))
-                                    ->columnSpanFull(),
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])
+                                    ->schema([
+                                        Forms\Components\FileUpload::make('image_path')
+                                            ->label(__('ui.package_cover_image'))
+                                            ->helperText(__('ui.package_cover_image_helper'))
+                                            ->image()
+                                            ->disk('public')
+                                            ->directory('packages')
+                                            ->imageResizeMode('cover')
+                                            ->maxSize(4096),
 
-                                Forms\Components\FileUpload::make('image_path')
-                                    ->label(__('ui.package_cover_image'))
-                                    ->helperText(__('ui.package_cover_image_helper'))
-                                    ->image()
-                                    ->disk('public')
-                                    ->directory('packages')
-                                    ->imageResizeMode('cover')
-                                    ->maxSize(4096)
+                                        Forms\Components\Placeholder::make('image_design_prompt')
+                                            ->hiddenLabel()
+                                            ->content(fn (Get $get) => view('filament.agent.components.package-image-prompt-helper', [
+                                                'prompts' => TravelPackage::buildImagePrompts([
+                                                    'title' => $get('title'),
+                                                    'destination' => $get('destination'),
+                                                    'start_date' => $get('start_date'),
+                                                    'end_date' => $get('end_date'),
+                                                    'nights' => $get('nights'),
+                                                    'price' => $get('price'),
+                                                    'currency' => $get('currency'),
+                                                    'price_note' => $get('price_note'),
+                                                    'language' => $get('language'),
+                                                    'includes' => $get('includes'),
+                                                    'hotels' => $get('hotels'),
+                                                ], auth()->user()?->getActiveTenant()),
+                                            ])),
+                                    ])
                                     ->columnSpanFull(),
 
                                 Forms\Components\Textarea::make('description')
