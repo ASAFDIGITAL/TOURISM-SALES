@@ -19,6 +19,21 @@
                     </div>
                 </div>
 
+                @php
+                    $pkgUsed = $tenant ? $tenant->getMonthlyPackageCreatedCount() : 0;
+                    $pkgLimit = $tenant ? $tenant->getMonthlyPackageLimit() : 1;
+                @endphp
+                <div style="padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.04); border: 1px solid rgba(148, 163, 184, 0.25);">
+                    <div style="font-size: 0.76rem; color: #64748b; font-weight: 600;">{{ __('ui.travel_packages') }}</div>
+                    <div style="font-size: 1.05rem; font-weight: 800; margin-top: 4px; color: {{ ($pkgLimit !== null && $pkgUsed >= $pkgLimit) ? '#d97706' : 'inherit' }};">
+                        @if ($pkgLimit === null)
+                            ∞ ({{ $pkgUsed }})
+                        @else
+                            {{ $pkgUsed }} / {{ $pkgLimit }}
+                        @endif
+                    </div>
+                </div>
+
                 <div style="padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.04); border: 1px solid rgba(148, 163, 184, 0.25);">
                     <div style="font-size: 0.76rem; color: #64748b; font-weight: 600;">{{ __('ui.payplus_standing_order') }}</div>
                     <div style="font-size: 0.95rem; font-weight: 800; margin-top: 4px; color: {{ $tenant?->hasActivePayPlusStandingOrder() ? '#10b981' : '#d97706' }};">
@@ -163,6 +178,16 @@
                                 @if ($plan->monthly_sms_limit !== null)
                                     <div>• {{ __('ui.plan_feat_monthly_sms', ['count' => $plan->monthly_sms_limit]) }}</div>
                                 @endif
+                                <div>
+                                    •
+                                    @if ($plan->monthly_package_limit === null)
+                                        {{ __('ui.plan_feat_packages_unlimited') }}
+                                    @elseif ((int) $plan->monthly_package_limit === 1)
+                                        {{ __('ui.plan_feat_packages_single') }}
+                                    @else
+                                        {{ __('ui.plan_feat_packages_limited', ['count' => $plan->monthly_package_limit]) }}
+                                    @endif
+                                </div>
                             </div>
                         </div>
 
