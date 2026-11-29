@@ -1,9 +1,5 @@
 <div
-    @if ($isOpen)
-        wire:poll.visible.10s="pollChat"
-    @else
-        wire:poll.visible.90s="pollChat"
-    @endif
+    wire:poll.visible.{{ $isOpen ? '10s' : '90s' }}="pollChat"
     x-data="{
         scrollToBottom() {
             this.$nextTick(() => {
