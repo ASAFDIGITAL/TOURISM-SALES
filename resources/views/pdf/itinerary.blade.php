@@ -432,9 +432,9 @@
             text-align: {{ $align }};
         }
         .flights-table td {
-            padding: 6px 8px;
+            padding: 8px 8px;
             border-bottom: 1px solid #dce2e4;
-            font-size: 11px;
+            font-size: 10.5px;
             color: #192b3c;
             text-align: {{ $align }};
             vertical-align: middle;
@@ -446,7 +446,53 @@
             display: block;
             font-size: 9px;
             color: #586978;
-            margin-top: 1px;
+            margin-top: 2px;
+        }
+        .flight-dir-badge {
+            display: inline-block;
+            background: #eff3f4;
+            color: #192b3c;
+            font-size: 9.5px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 8px;
+            border: 1px solid #d6dde0;
+        }
+        .flight-dir-outbound {
+            background: #fbf1dc;
+            color: #976919;
+            border-color: #e8cfa0;
+        }
+        .route-leg {
+            display: block;
+            line-height: 1.45;
+            white-space: nowrap;
+        }
+        .route-leg + .route-leg {
+            margin-top: 3px;
+        }
+        .iata-badge {
+            display: inline-block;
+            background: #192b3c;
+            color: #ffffff;
+            font-size: 8.5px;
+            font-weight: bold;
+            padding: 1px 5px;
+            border-radius: 4px;
+            letter-spacing: 0.4px;
+            vertical-align: middle;
+        }
+        .iata-badge-to {
+            background: #c29340;
+            color: #ffffff;
+        }
+        .route-place {
+            font-size: 10px;
+            color: #192b3c;
+            vertical-align: middle;
+        }
+        .route-place-to {
+            color: #4b606c;
         }
 
         /* Warm Sand Hotel / Apartment Callout Block */
@@ -687,19 +733,29 @@
             <thead>
                 <tr>
                     @if($isRtl)
-                        <th style="width: 24%;">{{ $f($t('ui.local_departure')) }}</th>
-                        <th style="width: 22%;">{{ $f($t('ui.flight_number')) }}</th>
-                        <th style="width: 39%;">{{ $f($t('ui.flight_route')) }}</th>
-                        <th style="width: 15%;">{{ $f($t('ui.flight_direction')) }}</th>
+                        <th style="width: 21%;">{{ $f($t('ui.local_departure')) }}</th>
+                        <th style="width: 20%;">{{ $f($t('ui.flight_number')) }}</th>
+                        <th style="width: 46%;">{{ $f($t('ui.flight_route')) }}</th>
+                        <th style="width: 13%;">{{ $f($t('ui.flight_direction')) }}</th>
                     @else
-                        <th style="width: 15%;">{{ $t('ui.flight_direction') }}</th>
-                        <th style="width: 39%;">{{ $t('ui.flight_route') }}</th>
-                        <th style="width: 22%;">{{ $t('ui.flight_number') }}</th>
-                        <th style="width: 24%;">{{ $t('ui.local_departure') }}</th>
+                        <th style="width: 13%;">{{ $t('ui.flight_direction') }}</th>
+                        <th style="width: 46%;">{{ $t('ui.flight_route') }}</th>
+                        <th style="width: 20%;">{{ $t('ui.flight_number') }}</th>
+                        <th style="width: 21%;">{{ $t('ui.local_departure') }}</th>
                     @endif
                 </tr>
             </thead>
             <tbody>
+                @php
+                    $splitAirport = function (string $label): array {
+                        $trimmed = trim($label);
+                        if (preg_match('/^([A-Z]{3})\s*[—–\-]\s*(.+)$/u', $trimmed, $m)) {
+                            return ['code' => $m[1], 'place' => trim($m[2])];
+                        }
+
+                        return ['code' => null, 'place' => $trimmed];
+                    };
+                @endphp
                 @foreach($flights as $flight)
                     @php
                         $flightType = $flight['type'] ?? 'outbound';
@@ -709,43 +765,92 @@
                         $arrFormatted = !empty($flight['arrival_time'])
                             ? \Carbon\Carbon::parse($flight['arrival_time'])->format('d.m · H:i')
                             : null;
-                        $fromCode = $aviationService->localizeAirport((string) ($flight['from_airport'] ?? ''), $lang);
-                        $toCode = $aviationService->localizeAirport((string) ($flight['to_airport'] ?? ''), $lang);
+                        $fromLocalized = $aviationService->localizeAirport((string) ($flight['from_airport'] ?? ''), $lang);
+                        $toLocalized = $aviationService->localizeAirport((string) ($flight['to_airport'] ?? ''), $lang);
+                        $fromParts = $fromLocalized !== '' ? $splitAirport($fromLocalized) : null;
+                        $toParts = $toLocalized !== '' ? $splitAirport($toLocalized) : null;
                         $airlineDisplay = trim((string) ($flight['airline'] ?? ''));
                         $flightNoDisplay = trim((string) ($flight['flight_number'] ?? ''));
-                        $routeDisplay = ($fromCode || $toCode)
-                            ? trim($f($fromCode) . ' → ' . $f($toCode), ' →')
-                            : ($airlineDisplay !== '' ? $f($airlineDisplay) : '-');
                     @endphp
                     <tr>
                         @if($isRtl)
                             <td class="nowrap">
-                                {{ $depFormatted }}
+                                <span style="font-weight: bold;">{{ $depFormatted }}</span>
                                 @if($arrFormatted)
-                                    <span class="flight-sub">→ {{ $arrFormatted }}</span>
+                                    <span class="flight-sub">↓ {{ $arrFormatted }}</span>
                                 @endif
                             </td>
                             <td>
                                 <span class="nowrap" style="font-weight: bold;">{{ $flightNoDisplay !== '' ? $flightNoDisplay : '-' }}</span>
-                                @if($airlineDisplay !== '' && ($fromCode || $toCode))
+                                @if($airlineDisplay !== '')
                                     <span class="flight-sub">{{ $f($airlineDisplay) }}</span>
                                 @endif
                             </td>
-                            <td>{{ $routeDisplay }}</td>
-                            <td style="font-weight: bold;">{{ $f($t("ui.{$flightType}")) }}</td>
+                            <td>
+                                @if($fromParts || $toParts)
+                                    @if($fromParts)
+                                        <span class="route-leg">
+                                            <span class="route-place">{{ $f($fromParts['place']) }}</span>
+                                            @if($fromParts['code'])
+                                                &nbsp;<span class="iata-badge">{{ $fromParts['code'] }}</span>
+                                            @endif
+                                        </span>
+                                    @endif
+                                    @if($toParts)
+                                        <span class="route-leg">
+                                            <span class="route-place route-place-to">{{ $f($toParts['place']) }}</span>
+                                            @if($toParts['code'])
+                                                &nbsp;<span class="iata-badge iata-badge-to">{{ $toParts['code'] }}</span>
+                                            @endif
+                                        </span>
+                                    @endif
+                                @else
+                                    -
+                                @endif
+                            </td>
+                            <td>
+                                <span class="flight-dir-badge {{ $flightType === 'outbound' ? 'flight-dir-outbound' : '' }}">
+                                    {{ $f($t("ui.{$flightType}")) }}
+                                </span>
+                            </td>
                         @else
-                            <td style="font-weight: bold;">{{ $t("ui.{$flightType}") }}</td>
-                            <td>{{ $routeDisplay }}</td>
+                            <td>
+                                <span class="flight-dir-badge {{ $flightType === 'outbound' ? 'flight-dir-outbound' : '' }}">
+                                    {{ $t("ui.{$flightType}") }}
+                                </span>
+                            </td>
+                            <td>
+                                @if($fromParts || $toParts)
+                                    @if($fromParts)
+                                        <span class="route-leg">
+                                            @if($fromParts['code'])
+                                                <span class="iata-badge">{{ $fromParts['code'] }}</span>&nbsp;
+                                            @endif
+                                            <span class="route-place">{{ $f($fromParts['place']) }}</span>
+                                        </span>
+                                    @endif
+                                    @if($toParts)
+                                        <span class="route-leg">
+                                            @if($toParts['code'])
+                                                <span class="iata-badge iata-badge-to">{{ $toParts['code'] }}</span>&nbsp;
+                                            @endif
+                                            <span class="route-place route-place-to">{{ $f($toParts['place']) }}</span>
+                                        </span>
+                                    @endif
+                                @else
+                                    -
+                                @endif
+                            </td>
                             <td>
                                 <span class="nowrap" style="font-weight: bold;">{{ $flightNoDisplay !== '' ? $flightNoDisplay : '-' }}</span>
-                                @if($airlineDisplay !== '' && ($fromCode || $toCode))
+                                @if($airlineDisplay !== '')
                                     <span class="flight-sub">{{ $f($airlineDisplay) }}</span>
                                 @endif
                             </td>
                             <td class="nowrap">
-                                {{ $depFormatted }}
+                                <span style="font-weight: bold;">{{ $depFormatted }}</span>
                                 @if($arrFormatted)
-                                    <span class="flight-sub">→ {{ $arrFormatted }}</span>
+                                    <span class="flight-sub">↓ {{ $arrFormatted }}</span>
                                 @endif
                             </td>
                         @endif

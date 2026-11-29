@@ -112,17 +112,20 @@ class PdfHelper
     {
         $words = explode(' ', $text);
         $fixedWords = [];
+        $mirrorMap = ['(' => ')', ')' => '(', '[' => ']', ']' => '[', '{' => '}', '}' => '{'];
 
         foreach ($words as $word) {
             if (preg_match('/[\x{0600}-\x{06FF}]/u', $word)) {
                 $shaped = self::shapeArabicWord($word);
                 preg_match_all('/./us', $shaped, $ar);
-                $fixedWords[] = implode('', array_reverse($ar[0]));
+                $rev = implode('', array_reverse($ar[0]));
+                $fixedWords[] = strtr($rev, $mirrorMap);
             } elseif (preg_match('/[\x{0590}-\x{05FF}]/u', $word)) {
                 preg_match_all('/./us', $word, $ar);
-                $fixedWords[] = implode('', array_reverse($ar[0]));
+                $rev = implode('', array_reverse($ar[0]));
+                $fixedWords[] = strtr($rev, $mirrorMap);
             } else {
-                $fixedWords[] = $word;
+                $fixedWords[] = strtr($word, $mirrorMap);
             }
         }
 
