@@ -50,6 +50,7 @@ class AdminPanelProvider extends PanelProvider
                 'danger' => Color::Rose,
             ])
             ->databaseNotifications()
+            ->databaseNotificationsPolling('120s')
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => view('filament.components.pwa-head')->render() . view('filament.components.crm-theme')->render(),

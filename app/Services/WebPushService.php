@@ -52,7 +52,7 @@ class WebPushService
                 'publicKey' => $publicKey,
                 'privateKey' => $privateKey,
             ],
-        ]);
+        ], [], 3);
 
         foreach ($subscriptions as $sub) {
             $webPush->queueNotification(

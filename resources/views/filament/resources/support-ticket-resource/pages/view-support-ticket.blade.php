@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <div
-        wire:poll.5s="pollMessages"
+        wire:poll.visible.10s="pollMessages"
         x-data="{
             scrollToBottom() {
                 this.$nextTick(() => {

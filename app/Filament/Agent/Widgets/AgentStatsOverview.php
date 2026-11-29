@@ -47,14 +47,26 @@ class AgentStatsOverview extends BaseWidget
         $canViewFinancials = $user->hasAgentPermission(\App\Models\User::PERM_VIEW_FINANCIAL_STATS);
         $canViewAllTrips = $user->hasAgentPermission(\App\Models\User::PERM_VIEW_ALL_TRIPS);
 
+        $sixMonthsStart = now()->startOfMonth()->subMonths(5)->startOfDay();
+        $sixMonthsEnd = now()->endOfMonth()->endOfDay();
+
+        $tripDates = Trip::where('tenant_id', $tenantId)
+            ->when(! $canViewAllTrips, fn ($q) => $q->where('created_by_user_id', $user->id))
+            ->whereBetween('created_at', [$sixMonthsStart, $sixMonthsEnd])
+            ->pluck('created_at');
+
+        $tripCountsByMonth = [];
+        foreach ($tripDates as $dt) {
+            if ($dt) {
+                $k = $dt->format('Y-m');
+                $tripCountsByMonth[$k] = ($tripCountsByMonth[$k] ?? 0) + 1;
+            }
+        }
+
         $tripsSparkline = [];
         for ($i = 5; $i >= 0; $i--) {
-            $m = now()->startOfMonth()->subMonths($i);
-            $tripsSparkline[] = Trip::where('tenant_id', $tenantId)
-                ->when(! $canViewAllTrips, fn ($q) => $q->where('created_by_user_id', $user->id))
-                ->whereYear('created_at', $m->year)
-                ->whereMonth('created_at', $m->month)
-                ->count();
+            $k = now()->startOfMonth()->subMonths($i)->format('Y-m');
+            $tripsSparkline[] = (int) ($tripCountsByMonth[$k] ?? 0);
         }
 
         $activeTrips = Trip::where('tenant_id', $tenantId)
@@ -114,46 +126,42 @@ class AgentStatsOverview extends BaseWidget
             }
         }
 
-        $monthlyPayments = Payment::where('tenant_id', $tenantId)
-            ->with(['trip', 'tenant'])
-            ->whereYear('paid_at', now()->year)
-            ->whereMonth('paid_at', now()->month)
-            ->get();
+        $currentMonthKey = now()->format('Y-m');
+        $prevMonthKey = now()->subMonth()->format('Y-m');
+
+        $sixMonthPayments = Payment::where('tenant_id', $tenantId)
+            ->with(['trip:id,currency,tenant_id'])
+            ->whereBetween('paid_at', [$sixMonthsStart, $sixMonthsEnd])
+            ->get(['id', 'trip_id', 'amount', 'currency', 'paid_at']);
 
         $revenueByCurrency = [];
         $monthlyRevenueConverted = 0.0;
-        foreach ($monthlyPayments as $p) {
-            $curr = $p->resolved_currency;
-            $amt = (float) $p->amount;
-            $revenueByCurrency[$curr] = ($revenueByCurrency[$curr] ?? 0.0) + $amt;
-            $monthlyRevenueConverted += $fx->convert($amt, $curr, $baseCurrency);
-        }
-
-        $prevMonth = now()->subMonth();
-        $prevMonthPayments = Payment::where('tenant_id', $tenantId)
-            ->with(['trip', 'tenant'])
-            ->whereYear('paid_at', $prevMonth->year)
-            ->whereMonth('paid_at', $prevMonth->month)
-            ->get();
-
         $prevMonthRevenueConverted = 0.0;
-        foreach ($prevMonthPayments as $p) {
-            $prevMonthRevenueConverted += $fx->convert((float) $p->amount, $p->resolved_currency, $baseCurrency);
+        $paymentsByMonth = [];
+
+        foreach ($sixMonthPayments as $p) {
+            $k = $p->paid_at?->format('Y-m');
+            if (! $k) {
+                continue;
+            }
+            $curr = strtoupper((string) ($p->currency ?: ($p->trip?->currency ?: $baseCurrency)));
+            $amt = (float) $p->amount;
+            $converted = $fx->convert($amt, $curr, $baseCurrency);
+
+            $paymentsByMonth[$k] = ($paymentsByMonth[$k] ?? 0.0) + $converted;
+
+            if ($k === $currentMonthKey) {
+                $revenueByCurrency[$curr] = ($revenueByCurrency[$curr] ?? 0.0) + $amt;
+                $monthlyRevenueConverted += $converted;
+            } elseif ($k === $prevMonthKey) {
+                $prevMonthRevenueConverted += $converted;
+            }
         }
 
         $revenueSparkline = [];
         for ($i = 5; $i >= 0; $i--) {
-            $m = now()->startOfMonth()->subMonths($i);
-            $monthTotal = 0.0;
-            $mPayments = Payment::where('tenant_id', $tenantId)
-                ->with(['trip', 'tenant'])
-                ->whereYear('paid_at', $m->year)
-                ->whereMonth('paid_at', $m->month)
-                ->get();
-            foreach ($mPayments as $p) {
-                $monthTotal += $fx->convert((float) $p->amount, $p->resolved_currency, $baseCurrency);
-            }
-            $revenueSparkline[] = round($monthTotal, 2);
+            $k = now()->startOfMonth()->subMonths($i)->format('Y-m');
+            $revenueSparkline[] = round((float) ($paymentsByMonth[$k] ?? 0.0), 2);
         }
 
         $revBreakdown = $this->formatBreakdownSummary($revenueByCurrency, $baseCurrency);

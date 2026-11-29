@@ -7,7 +7,14 @@ use Illuminate\Support\Facades\Http;
 
 class ExchangeRateService
 {
-    public const CACHE_TTL_HOURS = 6;
+    public const CACHE_TTL_HOURS = 12;
+
+    /**
+     * In-memory per-request cache of master ILS-based rates (0ms, 0 DB queries inside loops).
+     *
+     * @var array<string, float>|null
+     */
+    private static ?array $masterRatesMemory = null;
 
     /**
      * Curated world currencies for travel agencies with localized names (he, ar, en), symbols, flags, and accent colors.
@@ -101,8 +108,50 @@ class ExchangeRateService
     }
 
     /**
+     * Load the single master exchange-rate table (1 ILS = rate TARGET) once per 12h
+     * and cache it in memory for the lifetime of the request so loops never hit HTTP or DB cache.
+     *
+     * @return array<string, float>
+     */
+    protected function getMasterRates(): array
+    {
+        if (! app()->runningUnitTests() && self::$masterRatesMemory !== null) {
+            return self::$masterRatesMemory;
+        }
+
+        $cacheKey = 'fx_rates_master_v2_ILS';
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && ! empty($cached)) {
+            if (! app()->runningUnitTests()) {
+                self::$masterRatesMemory = $cached;
+            }
+
+            return $cached;
+        }
+
+        $live = $this->fetchLiveRates('ILS');
+        if (! empty($live)) {
+            Cache::put($cacheKey, $live, now()->addHours(self::CACHE_TTL_HOURS));
+            if (! app()->runningUnitTests()) {
+                self::$masterRatesMemory = $live;
+            }
+
+            return $live;
+        }
+
+        // Fallback cached for 15 minutes so unreachable APIs never stall consecutive requests
+        $fallback = $this->buildFallbackRates('ILS');
+        Cache::put($cacheKey, $fallback, now()->addMinutes(15));
+        if (! app()->runningUnitTests()) {
+            self::$masterRatesMemory = $fallback;
+        }
+
+        return $fallback;
+    }
+
+    /**
      * Get exchange rates relative to a base currency (1 BASE = rate TARGET),
-     * fetched live from open.er-api.com (primary) / frankfurter.app (secondary) and cached for 6h.
+     * derived mathematically from the single cached master rate table (at most 1 HTTP call total).
      *
      * @return array<string, float>
      */
@@ -113,16 +162,25 @@ class ExchangeRateService
             $base = 'ILS';
         }
 
-        $cacheKey = 'fx_rates_v1_' . $base;
+        $master = $this->getMasterRates();
+        if ($base === 'ILS') {
+            return $master;
+        }
 
-        return Cache::remember($cacheKey, now()->addHours(self::CACHE_TTL_HOURS), function () use ($base): array {
-            $live = $this->fetchLiveRates($base);
-            if (! empty($live)) {
-                return $live;
-            }
-
+        $basePerIls = (float) ($master[$base] ?? 0.0);
+        if ($basePerIls <= 0) {
             return $this->buildFallbackRates($base);
-        });
+        }
+
+        $rebased = [];
+        foreach ($master as $code => $perIls) {
+            if ($perIls > 0) {
+                $rebased[$code] = round($perIls / $basePerIls, 6);
+            }
+        }
+        $rebased[$base] = 1.0;
+
+        return $rebased;
     }
 
     /**
@@ -132,12 +190,8 @@ class ExchangeRateService
      */
     public function refreshRates(string $base = 'ILS'): array
     {
-        $base = strtoupper(trim($base));
-        if (! self::isSupported($base)) {
-            $base = 'ILS';
-        }
-
-        Cache::forget('fx_rates_v1_' . $base);
+        self::$masterRatesMemory = null;
+        Cache::forget('fx_rates_master_v2_ILS');
 
         return $this->getRates($base);
     }
@@ -154,14 +208,12 @@ class ExchangeRateService
             return 1.0;
         }
 
-        $ratesFromTo = $this->getRates($toCode);
-        if (isset($ratesFromTo[$fromCode]) && $ratesFromTo[$fromCode] > 0) {
-            return 1.0 / (float) $ratesFromTo[$fromCode];
-        }
+        $master = $this->getMasterRates();
+        $fromPerIls = (float) ($master[$fromCode] ?? 0.0);
+        $toPerIls = (float) ($master[$toCode] ?? 0.0);
 
-        $ratesFromSource = $this->getRates($fromCode);
-        if (isset($ratesFromSource[$toCode]) && $ratesFromSource[$toCode] > 0) {
-            return (float) $ratesFromSource[$toCode];
+        if ($fromPerIls > 0 && $toPerIls > 0) {
+            return $toPerIls / $fromPerIls;
         }
 
         return 1.0;
@@ -191,8 +243,12 @@ class ExchangeRateService
      */
     protected function fetchLiveRates(string $base): array
     {
+        $connectTimeout = app()->runningUnitTests() ? 1 : 1.5;
+        $requestTimeout = app()->runningUnitTests() ? 1 : 2.5;
+
         try {
-            $response = Http::timeout(app()->runningUnitTests() ? 1 : 4)
+            $response = Http::connectTimeout($connectTimeout)
+                ->timeout($requestTimeout)
                 ->acceptJson()
                 ->get("https://open.er-api.com/v6/latest/{$base}");
 
@@ -213,7 +269,8 @@ class ExchangeRateService
         }
 
         try {
-            $response = Http::timeout(app()->runningUnitTests() ? 1 : 4)
+            $response = Http::connectTimeout($connectTimeout)
+                ->timeout($requestTimeout)
                 ->acceptJson()
                 ->get('https://api.frankfurter.app/latest', ['from' => $base]);
 
