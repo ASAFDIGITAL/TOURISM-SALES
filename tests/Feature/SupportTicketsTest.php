@@ -106,12 +106,13 @@ class SupportTicketsTest extends TestCase
         // Agent received DB notification
         $this->assertSame(1, $agent->notifications()->count());
 
-        // 4. Agent sees unread pulsing badge on Support FAB, opens chat (marks read), and sends reply
+        // 4. Agent already has the widget open in background (no page refresh!) — pollChat updates FAB live with badge 1
         session()->flush();
         Filament::setCurrentPanel(Filament::getPanel('agent'));
 
         Livewire::actingAs($agent)
             ->test(AgentSupportWidget::class)
+            ->call('pollChat')
             ->assertSee('ts-support-fab has-unread', false)
             ->assertSee('ts-support-fab-badge', false)
             ->assertSee('1')
