@@ -188,7 +188,9 @@ class TravelPackagesFeatureTest extends TestCase
 
         $this->assertSame(1, $package->fresh()->views_count);
 
-        // 2. Customer registers through public package form -> creates PackageLead & notifies agency
+        // 2. Customer registers through public package form -> creates PackageLead, notifies agency via DB, Push & Email
+        \Illuminate\Support\Facades\Mail::fake();
+
         $this->post(route('package.public.register', ['token' => $package->public_token]), [
             'name' => 'Noa Levi',
             'phone' => '0529876543',
@@ -203,6 +205,11 @@ class TravelPackagesFeatureTest extends TestCase
         $this->assertSame(3, $lead->passengers_count);
         $this->assertSame(PackageLead::STATUS_NEW, $lead->status);
         $this->assertGreaterThanOrEqual(1, $owner->notifications()->count());
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\AdminAlertMail::class, function ($mail) use ($owner) {
+            return $mail->hasTo($owner->email)
+                && str_contains($mail->alertSubject, 'Dubai 5-Star Deal');
+        });
 
         // 3. Selecting the package in CreateTrip auto-populates title, destination, price, currency, flights/airports & hotel
         $customer = Customer::withoutGlobalScopes()->create([

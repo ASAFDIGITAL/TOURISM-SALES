@@ -24,6 +24,7 @@ class AdminAlertMail extends Mailable
         public ?string $actionUrl = null,
         public string $tone = 'info',
         public string $lang = 'he',
+        public string $headerSubtitle = 'Admin Alert',
     ) {}
 
     public function envelope(): Envelope

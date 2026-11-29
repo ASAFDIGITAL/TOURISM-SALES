@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Filament\Agent\Resources\TravelPackageResource;
+use App\Mail\AdminAlertMail;
 use App\Models\PackageLead;
 use App\Models\TravelPackage;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -137,6 +140,9 @@ class PublicPackageController extends Controller
             $editUrl = url('/agent/travel-packages/' . $package->id . '/edit');
         }
 
+        $tenant = $package->tenant;
+        $emailedAddresses = [];
+
         foreach ($agents as $agent) {
             try {
                 Notification::make()
@@ -157,6 +163,60 @@ class PublicPackageController extends Controller
                 $webPush->sendToUser($agent, $title, $body, $editUrl);
             } catch (\Throwable) {
                 // Non-fatal
+            }
+
+            $agentEmail = strtolower(trim((string) $agent->email));
+            if ($agentEmail !== '' && filter_var($agentEmail, FILTER_VALIDATE_EMAIL) && ! isset($emailedAddresses[$agentEmail])) {
+                $emailedAddresses[$agentEmail] = in_array($agent->language, ['he', 'ar', 'en'], true)
+                    ? $agent->language
+                    : ($tenant?->language ?: 'he');
+            }
+        }
+
+        // Also include the agency's primary email if different from agent user emails
+        $tenantEmail = strtolower(trim((string) ($tenant?->email ?? '')));
+        if ($tenantEmail !== '' && filter_var($tenantEmail, FILTER_VALIDATE_EMAIL) && ! isset($emailedAddresses[$tenantEmail])) {
+            $emailedAddresses[$tenantEmail] = in_array($tenant?->language, ['he', 'ar', 'en'], true)
+                ? (string) $tenant->language
+                : 'he';
+        }
+
+        foreach ($emailedAddresses as $recipientEmail => $mailLang) {
+            try {
+                $mailTitle = __('ui.package_new_lead_notif_title', [], $mailLang);
+                $mailBody = __('ui.package_new_lead_notif_body', [
+                    'name' => $lead->name,
+                    'phone' => $lead->phone,
+                    'package' => $package->title,
+                    'count' => $lead->passengers_count,
+                ], $mailLang);
+
+                $details = array_filter([
+                    __('ui.travel_package', [], $mailLang) => $package->title . ' (' . $package->formatted_price . ')',
+                    __('ui.name', [], $mailLang) => $lead->name,
+                    __('ui.phone', [], $mailLang) => $lead->phone,
+                    __('ui.email', [], $mailLang) => $lead->email,
+                    __('ui.package_passengers_count', [], $mailLang) => (string) $lead->passengers_count,
+                    __('ui.notes', [], $mailLang) => $lead->notes,
+                ], fn ($v) => $v !== null && trim((string) $v) !== '');
+
+                Mail::to($recipientEmail)->send(new AdminAlertMail(
+                    alertSubject: $mailTitle . ' — ' . $package->title,
+                    alertBody: $mailBody,
+                    badgeText: __('ui.travel_package', [], $mailLang),
+                    details: $details,
+                    actionLabel: __('ui.package_leads_heading', [], $mailLang),
+                    actionUrl: $editUrl,
+                    tone: 'success',
+                    lang: $mailLang,
+                    headerSubtitle: $tenant?->name ?: 'CRM',
+                ));
+            } catch (\Throwable $e) {
+                Log::warning('Failed to send package lead email to agency', [
+                    'recipient' => $recipientEmail,
+                    'package_id' => $package->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
     }

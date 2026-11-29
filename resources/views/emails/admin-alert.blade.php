@@ -26,7 +26,7 @@
                 <tr>
                     <td style="background-color:#0f172a;padding:22px 28px;border-bottom:4px solid #f59e0b;text-align:{{ $align }};">
                         <div style="font-size:18px;font-weight:bold;color:#ffffff;letter-spacing:0.4px;" dir="ltr">
-                            TOURISM-SALES <span style="color:#f59e0b;font-size:12px;font-weight:normal;">· Admin Alert</span>
+                            TOURISM-SALES @if(filled($headerSubtitle ?? 'Admin Alert'))<span style="color:#f59e0b;font-size:12px;font-weight:normal;">· {{ $headerSubtitle ?? 'Admin Alert' }}</span>@endif
                         </div>
                     </td>
                 </tr>
