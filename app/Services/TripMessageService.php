@@ -19,9 +19,16 @@ class TripMessageService
 
     private ?Reminder $lastEmailReminder = null;
 
+    private ?Reminder $lastSmsReminder = null;
+
     public function getLastEmailReminder(): ?Reminder
     {
         return $this->lastEmailReminder;
+    }
+
+    public function getLastSmsReminder(): ?Reminder
+    {
+        return $this->lastSmsReminder;
     }
 
     /**
@@ -154,6 +161,70 @@ class TripMessageService
                 'error_message' => null,
             ])->save();
             $this->lastEmailReminder = $reminder;
+        }
+
+        return true;
+    }
+
+    public function sendSms(
+        Trip $trip,
+        string $recipientPhone,
+        string $body,
+        string $locale = 'he',
+        bool $logReminder = true,
+    ): bool {
+        $this->lastSmsReminder = null;
+
+        $tenant = $trip->tenant;
+        if ($tenant && (! $tenant->canUseChannel('sms') || ! $tenant->hasMonthlySmsQuota())) {
+            return false;
+        }
+
+        // Strip WhatsApp markdown asterisks so the SMS reads cleanly
+        $cleanBody = trim(str_replace('*', '', $body));
+
+        $reminder = null;
+        if ($logReminder) {
+            $reminder = Reminder::create([
+                'tenant_id' => $trip->tenant_id,
+                'trip_id' => $trip->id,
+                'recipient_type' => 'customer',
+                'channel' => 'sms',
+                'message_language' => $locale,
+                'scheduled_at' => now(),
+                'status' => 'pending',
+                'message' => $cleanBody,
+            ]);
+        }
+
+        $result = app(InforuSmsService::class)->sendSms($recipientPhone, $cleanBody);
+
+        if (! ($result['success'] ?? false)) {
+            $error = (string) ($result['error'] ?? 'SMS delivery failed');
+            Log::warning('TripMessageService::sendSms failed', [
+                'trip_id' => $trip->id,
+                'phone' => $recipientPhone,
+                'error' => $error,
+            ]);
+
+            if ($reminder) {
+                $reminder->forceFill([
+                    'status' => 'failed',
+                    'error_message' => Str::limit($error, 500),
+                ])->save();
+                $this->lastSmsReminder = $reminder;
+            }
+
+            return false;
+        }
+
+        if ($reminder) {
+            $reminder->forceFill([
+                'status' => 'sent',
+                'sent_at' => now(),
+                'error_message' => null,
+            ])->save();
+            $this->lastSmsReminder = $reminder;
         }
 
         return true;

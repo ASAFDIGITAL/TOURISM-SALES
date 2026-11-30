@@ -19,6 +19,7 @@ use App\Services\ReceiptService;
 use App\Services\TripDocumentationService;
 use App\Services\TripMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -338,5 +339,65 @@ class TripMessagingAndItineraryTest extends TestCase
             ->assertHasNoTableActionErrors();
 
         Mail::assertSent(TripMessageMail::class, 4);
+    }
+
+    public function test_send_trip_message_action_supports_sms_when_enabled_and_shows_request_when_disabled(): void
+    {
+        config()->set('services.inforu.basic_auth', 'dGVzdDp0ZXN0');
+        config()->set('services.inforu.endpoint', 'https://capi.inforu.co.il/api/v2/SMS/SendSms');
+
+        Http::fake([
+            'https://capi.inforu.co.il/*' => Http::response(['StatusId' => 1, 'StatusDescription' => 'Success'], 200),
+        ]);
+
+        $trip = $this->createSampleTrip('he');
+        $trip->tenant->update([
+            'reminders_enabled' => true,
+            'allowed_channels' => ['push', 'email', 'whatsapp', 'sms'],
+        ]);
+
+        $agent = User::factory()->create([
+            'role' => 'agent',
+            'tenant_id' => $trip->tenant_id,
+            'language' => 'he',
+        ]);
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('agent'));
+
+        // 1. With SMS enabled -> can select 'sms' and send directly via InforU
+        Livewire::actingAs($agent)
+            ->test(ListTrips::class)
+            ->mountTableAction('send_message', $trip)
+            ->setTableActionData([
+                'channel' => 'sms',
+                'recipient_phone' => '052-9876543',
+            ])
+            ->assertTableActionDataSet(['channel' => 'sms'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        Http::assertSent(function ($request) {
+            $data = $request->data()['Data'] ?? [];
+
+            return str_contains($request->url(), 'SendSms')
+                && ($data['Recipients'][0]['Phone'] ?? null) === '0529876543'
+                && ! str_contains((string) ($data['Message'] ?? ''), '*');
+        });
+
+        $this->assertDatabaseHas('reminders', [
+            'tenant_id' => $trip->tenant_id,
+            'trip_id' => $trip->id,
+            'channel' => 'sms',
+            'status' => 'sent',
+        ]);
+
+        // 2. With SMS disabled -> inline request button appears in modal
+        $trip->tenant->update([
+            'allowed_channels' => ['push', 'email', 'whatsapp'],
+        ]);
+
+        Livewire::actingAs($agent)
+            ->test(ListTrips::class)
+            ->mountTableAction('send_message', $trip)
+            ->assertSee(__('ui.request_sms_access'));
     }
 }

@@ -66,6 +66,9 @@ class SendTripMessageAction
         if (!$tenant || $tenant->canUseChannel('whatsapp')) {
             $options['whatsapp'] = 'WhatsApp';
         }
+        if (!$tenant || $tenant->canUseChannel('sms')) {
+            $options['sms'] = 'SMS';
+        }
         if (!$tenant || $tenant->canUseChannel('email')) {
             $options['email'] = __('ui.email');
         }
@@ -146,13 +149,47 @@ class SendTripMessageAction
                 ->inline()
                 ->inlineLabel(false)
                 ->required()
-                ->live(),
+                ->live()
+                ->helperText(function (Get $get) use ($trip): ?string {
+                    $tenant = $trip->tenant;
+                    if (! $tenant) {
+                        return null;
+                    }
+
+                    if ($get('channel') === 'sms') {
+                        $limit = $tenant->getMonthlySmsLimit();
+                        if ($limit !== null) {
+                            return __('ui.sms_remaining_quota_hint', [
+                                'remaining' => $tenant->getRemainingMonthlySms(),
+                                'limit' => $limit,
+                            ]);
+                        }
+                    }
+
+                    if (! $tenant->canUseChannel('sms')) {
+                        return __('ui.sms_not_enabled_hint');
+                    }
+
+                    return null;
+                }),
+
+            Forms\Components\Actions::make([
+                Forms\Components\Actions\Action::make('request_sms_access_inline')
+                    ->label(__('ui.request_sms_access'))
+                    ->icon('heroicon-o-chat-bubble-bottom-center-text')
+                    ->color('primary')
+                    ->size('sm')
+                    ->outlined()
+                    ->action(function (): void {
+                        RequestSmsAccessAction::dispatchRequest();
+                    }),
+            ])->visible(fn (): bool => $trip->tenant !== null && ! $trip->tenant->canUseChannel('sms')),
 
             Forms\Components\TextInput::make('recipient_phone')
                 ->label(__('ui.phone'))
                 ->tel()
-                ->visible(fn (Get $get): bool => $get('channel') === 'whatsapp')
-                ->required(fn (Get $get): bool => $get('channel') === 'whatsapp'),
+                ->visible(fn (Get $get): bool => in_array($get('channel'), ['whatsapp', 'sms'], true))
+                ->required(fn (Get $get): bool => in_array($get('channel'), ['whatsapp', 'sms'], true)),
 
             Forms\Components\TextInput::make('recipient_email')
                 ->label(__('ui.email'))
@@ -202,6 +239,59 @@ class SendTripMessageAction
             Notification::make()
                 ->success()
                 ->title(__('ui.whatsapp_opened'))
+                ->send();
+
+            return;
+        }
+
+        if ($channel === 'sms') {
+            $tenant = $trip->tenant;
+            if ($tenant && ! $tenant->canUseChannel('sms')) {
+                Notification::make()
+                    ->warning()
+                    ->title(__('ui.sms_not_enabled_hint'))
+                    ->send();
+
+                return;
+            }
+
+            if ($tenant && ! $tenant->hasMonthlySmsQuota()) {
+                Notification::make()
+                    ->danger()
+                    ->title(__('ui.sms_quota_reached_title'))
+                    ->body(__('ui.sms_quota_reached_body', [
+                        'used' => $tenant->getMonthlySmsSentCount(),
+                        'limit' => $tenant->getMonthlySmsLimit(),
+                    ]))
+                    ->send();
+
+                return;
+            }
+
+            $phone = (string) ($data['recipient_phone'] ?? '');
+            $sent = $service->sendSms(
+                trip: $trip,
+                recipientPhone: $phone,
+                body: $body,
+                locale: $lang,
+            );
+
+            if (! $sent) {
+                $failedReminder = $service->getLastSmsReminder();
+
+                Notification::make()
+                    ->danger()
+                    ->title($failedReminder?->status === 'failed'
+                        ? __('ui.sms_message_send_failed')
+                        : __('ui.sms_quota_reached_title'))
+                    ->send();
+
+                return;
+            }
+
+            Notification::make()
+                ->success()
+                ->title(__('ui.message_sent_sms'))
                 ->send();
 
             return;
