@@ -162,6 +162,7 @@ return [
     'attach_itinerary_pdf' => 'צרף קובץ PDF של פרטי הטיול',
     'whatsapp_opened' => 'WhatsApp נפתח עם ההודעה ותועד בתזכורות',
     'message_sent_email' => 'ההודעה נשלחה בהצלחה במייל ותועדה בתזכורות',
+    'email_send_failed' => 'שליחת המייל נכשלה. נא לבדוק את הגדרות שרת המייל ולנסות שוב.',
     'login_with_email' => 'אימייל וסיסמה',
     'login_with_phone' => 'התחברות בטלפון',
     'phone_placeholder' => 'למשל: 050-1234567',

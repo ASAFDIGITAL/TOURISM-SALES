@@ -237,9 +237,13 @@ class SendTripMessageAction
         );
 
         if (! $sent) {
+            $failedReminder = $service->getLastEmailReminder();
+
             Notification::make()
                 ->danger()
-                ->title(__('ui.email_quota_reached_title'))
+                ->title($failedReminder?->status === 'failed'
+                    ? __('ui.email_send_failed')
+                    : __('ui.email_quota_reached_title'))
                 ->send();
 
             return;

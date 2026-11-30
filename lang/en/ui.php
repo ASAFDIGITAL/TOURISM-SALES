@@ -162,6 +162,7 @@ return [
     'attach_itinerary_pdf' => 'Attach Trip Itinerary PDF',
     'whatsapp_opened' => 'WhatsApp opened with message and logged in reminders',
     'message_sent_email' => 'Email sent successfully and logged in reminders',
+    'email_send_failed' => 'Failed to send email. Please check the mail server settings and try again.',
     'login_with_email' => 'Email & Password',
     'login_with_phone' => 'Phone (SMS)',
     'phone_placeholder' => 'e.g. 050-1234567',

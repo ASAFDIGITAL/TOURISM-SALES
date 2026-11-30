@@ -6,6 +6,7 @@ use App\Mail\TripMessageMail;
 use App\Models\Reminder;
 use App\Models\Trip;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -129,6 +130,12 @@ class TripMessageService
                 trackingUrl: $trackingUrl,
             ));
         } catch (\Throwable $e) {
+            Log::error('TripMessageService::sendEmail failed', [
+                'trip_id' => $trip->id,
+                'recipient' => $recipientEmail,
+                'error' => $e->getMessage(),
+            ]);
+
             if ($reminder) {
                 $reminder->forceFill([
                     'status' => 'failed',
