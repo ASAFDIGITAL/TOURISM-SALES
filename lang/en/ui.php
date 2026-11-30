@@ -171,6 +171,8 @@ return [
     'sms_not_enabled_hint' => 'Want to send SMS directly to your customer\'s phone? Request activation from the admin.',
 
     // Admin Messaging Delivery Report
+    'agency_name' => 'Agency',
+    'date' => 'Period',
     'delivery_report_nav' => 'Delivery Report',
     'delivery_report_title' => 'System Delivery Report (SMS & Email)',
     'delivery_report_subtitle' => 'Centralized overview of all messages sent across agencies — volumes, monthly quotas, statuses, and timestamps.',

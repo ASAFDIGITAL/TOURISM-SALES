@@ -171,6 +171,8 @@ return [
     'sms_not_enabled_hint' => 'רוצה לשלוח גם ב-SMS ישירות לנייד של הלקוח? ניתן לבקש הפעלה מהאדמין.',
 
     // Admin Messaging Delivery Report
+    'agency_name' => 'סוכנות',
+    'date' => 'תקופה',
     'delivery_report_nav' => 'דוח שליחות במערכת',
     'delivery_report_title' => 'דוח שליחות במערכת (SMS ומיילים)',
     'delivery_report_subtitle' => 'מעקב מרוכז אחר כל ההודעות שנשלחו על ידי הסוכנויות — כמויות, מכסות, סטטוסים ומועדי שליחה.',

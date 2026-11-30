@@ -138,17 +138,53 @@
         .dark .dr-badge-failed { background: rgba(244, 63, 94, 0.24); color: #fda4af; }
         .dr-badge-pending { background: rgba(100, 116, 139, 0.16); color: #475569; }
         .dark .dr-badge-pending { background: rgba(100, 116, 139, 0.25); color: #cbd5e1; }
-        .dr-select, .dr-input {
+        .dr-select-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
             width: 100%;
+        }
+        .dr-select {
+            appearance: none !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            background-image: none !important;
+            background-color: #ffffff !important;
+            width: 100%;
+            height: 38px;
             border-radius: 9px;
             border: 1px solid #cbd5e1;
-            background: #ffffff;
             color: #0f172a;
-            padding: 0.48rem 0.7rem;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            padding-inline-start: 12px !important;
+            padding-inline-end: 34px !important;
             font-size: 0.85rem;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+        }
+        .dr-select-chevron {
+            position: absolute;
+            inset-inline-end: 10px;
+            width: 15px;
+            height: 15px;
+            color: #64748b;
+            pointer-events: none;
+        }
+        .dr-input {
+            width: 100%;
+            height: 38px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #0f172a;
+            padding: 0 0.7rem;
+            font-size: 0.85rem;
+            font-weight: 600;
         }
         .dark .dr-select, .dark .dr-input {
-            background: #0f172a;
+            background-color: #0f172a !important;
             border-color: #475569;
             color: #f8fafc;
         }
@@ -180,14 +216,19 @@
             <div class="dr-filter-grid">
                 <div>
                     <label class="dr-kpi-label" style="display:block;">{{ __('ui.date') }}</label>
-                    <select wire:model.live="period" class="dr-select">
-                        <option value="this_month">{{ __('ui.delivery_period_this_month') }}</option>
-                        <option value="last_7_days">{{ __('ui.delivery_period_last_7_days') }}</option>
-                        <option value="last_30_days">{{ __('ui.delivery_period_last_30_days') }}</option>
-                        <option value="last_month">{{ __('ui.delivery_period_last_month') }}</option>
-                        <option value="all_time">{{ __('ui.delivery_period_all_time') }}</option>
-                        <option value="custom">{{ __('ui.delivery_period_custom') }}</option>
-                    </select>
+                    <div class="dr-select-wrap">
+                        <select wire:model.live="period" class="dr-select">
+                            <option value="this_month">{{ __('ui.delivery_period_this_month') }}</option>
+                            <option value="last_7_days">{{ __('ui.delivery_period_last_7_days') }}</option>
+                            <option value="last_30_days">{{ __('ui.delivery_period_last_30_days') }}</option>
+                            <option value="last_month">{{ __('ui.delivery_period_last_month') }}</option>
+                            <option value="all_time">{{ __('ui.delivery_period_all_time') }}</option>
+                            <option value="custom">{{ __('ui.delivery_period_custom') }}</option>
+                        </select>
+                        <svg class="dr-select-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </div>
                 </div>
 
                 @if ($period === 'custom')
@@ -203,37 +244,52 @@
 
                 <div>
                     <label class="dr-kpi-label" style="display:block;">{{ __('ui.agency_name') }}</label>
-                    <select wire:model.live="tenantFilter" class="dr-select">
-                        <option value="">{{ __('ui.delivery_all_agencies') }}</option>
-                        @foreach ($tenantOptions as $id => $name)
-                            <option value="{{ $id }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
+                    <div class="dr-select-wrap">
+                        <select wire:model.live="tenantFilter" class="dr-select">
+                            <option value="">{{ __('ui.delivery_all_agencies') }}</option>
+                            @foreach ($tenantOptions as $id => $name)
+                                <option value="{{ $id }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="dr-select-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </div>
                 </div>
 
                 <div>
                     <label class="dr-kpi-label" style="display:block;">{{ __('ui.channel') }}</label>
-                    <select wire:model.live="channelFilter" class="dr-select">
-                        <option value="">{{ __('ui.delivery_all_channels') }}</option>
-                        <option value="sms">SMS</option>
-                        <option value="email">{{ __('ui.email') }}</option>
-                        <option value="whatsapp">WhatsApp</option>
-                        <option value="push">{{ __('ui.channel_push') }}</option>
-                    </select>
+                    <div class="dr-select-wrap">
+                        <select wire:model.live="channelFilter" class="dr-select">
+                            <option value="">{{ __('ui.delivery_all_channels') }}</option>
+                            <option value="sms">SMS</option>
+                            <option value="email">{{ __('ui.email') }}</option>
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="push">{{ __('ui.channel_push') }}</option>
+                        </select>
+                        <svg class="dr-select-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </div>
                 </div>
 
                 <div>
                     <label class="dr-kpi-label" style="display:block;">{{ __('ui.status') }}</label>
-                    <select wire:model.live="statusFilter" class="dr-select">
-                        <option value="">{{ __('ui.delivery_all_statuses') }}</option>
-                        <option value="sent">{{ __('ui.sent') }}</option>
-                        <option value="failed">{{ __('ui.delivery_status_failed') }}</option>
-                        <option value="pending">{{ __('ui.delivery_status_pending') }}</option>
-                    </select>
+                    <div class="dr-select-wrap">
+                        <select wire:model.live="statusFilter" class="dr-select">
+                            <option value="">{{ __('ui.delivery_all_statuses') }}</option>
+                            <option value="sent">{{ __('ui.sent') }}</option>
+                            <option value="failed">{{ __('ui.delivery_status_failed') }}</option>
+                            <option value="pending">{{ __('ui.delivery_status_pending') }}</option>
+                        </select>
+                        <svg class="dr-select-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                        </svg>
+                    </div>
                 </div>
 
                 <div>
-                    <x-filament::button wire:click="clearFilters" color="gray" size="sm" class="w-full">
+                    <x-filament::button wire:click="clearFilters" color="gray" size="sm" class="w-full" style="height: 38px;">
                         {{ __('ui.reset') }}
                     </x-filament::button>
                 </div>

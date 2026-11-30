@@ -169,6 +169,8 @@ return [
     'sms_not_enabled_hint' => 'هل ترغب في الإرسال عبر SMS مباشرة إلى هاتف الزبون؟ يمكنك طلب التفعيل من الإدارة.',
 
     // Admin Messaging Delivery Report
+    'agency_name' => 'الوكالة',
+    'date' => 'الفترة',
     'delivery_report_nav' => 'تقرير الإرسالات بالنظام',
     'delivery_report_title' => 'تقرير إرسالات النظام (SMS والبريد الإلكتروني)',
     'delivery_report_subtitle' => 'متابعة شاملة لجميع الرسائل المرسلة من الوكالات — الكميات، الحصص، الحالات ومواعيد الإرسال.',
