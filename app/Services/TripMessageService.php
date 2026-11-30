@@ -21,6 +21,8 @@ class TripMessageService
 
     private ?Reminder $lastSmsReminder = null;
 
+    private ?Reminder $lastWhatsAppReminder = null;
+
     public function getLastEmailReminder(): ?Reminder
     {
         return $this->lastEmailReminder;
@@ -29,6 +31,11 @@ class TripMessageService
     public function getLastSmsReminder(): ?Reminder
     {
         return $this->lastSmsReminder;
+    }
+
+    public function getLastWhatsAppReminder(): ?Reminder
+    {
+        return $this->lastWhatsAppReminder;
     }
 
     /**
@@ -225,6 +232,83 @@ class TripMessageService
                 'error_message' => null,
             ])->save();
             $this->lastSmsReminder = $reminder;
+        }
+
+        return true;
+    }
+
+    public function sendDirectWhatsApp(
+        Trip $trip,
+        string $recipientPhone,
+        string $body,
+        string $locale = 'he',
+        bool $attachItinerary = false,
+        bool $logReminder = true,
+    ): bool {
+        $this->lastWhatsAppReminder = null;
+        $tenant = $trip->tenant;
+
+        if (! $tenant || ! $tenant->isWhatsAppConnected()) {
+            return false;
+        }
+
+        $reminder = null;
+        if ($logReminder) {
+            $reminder = Reminder::create([
+                'tenant_id' => $trip->tenant_id,
+                'trip_id' => $trip->id,
+                'recipient_type' => 'customer',
+                'channel' => 'whatsapp',
+                'message_language' => $locale,
+                'scheduled_at' => now(),
+                'status' => 'pending',
+                'message' => $body,
+            ]);
+        }
+
+        $evolution = app(EvolutionWhatsAppService::class);
+        $textResult = $evolution->sendText($tenant, $recipientPhone, $body);
+
+        if (! ($textResult['success'] ?? false)) {
+            $error = (string) ($textResult['error'] ?? 'WhatsApp delivery failed');
+            if ($reminder) {
+                $reminder->forceFill([
+                    'status' => 'failed',
+                    'error_message' => Str::limit($error, 500),
+                ])->save();
+                $this->lastWhatsAppReminder = $reminder;
+            }
+
+            return false;
+        }
+
+        if ($attachItinerary) {
+            try {
+                $docs = app(TripDocumentationService::class);
+                $pdfContent = $docs->getItineraryPdfContent($trip, $locale);
+                $pdfFilename = $docs->buildItineraryFilename($trip, $locale);
+                $evolution->sendDocument(
+                    tenant: $tenant,
+                    phone: $recipientPhone,
+                    binaryContent: $pdfContent,
+                    fileName: $pdfFilename,
+                    caption: $trip->title,
+                );
+            } catch (\Throwable $e) {
+                Log::warning('TripMessageService::sendDirectWhatsApp PDF attachment failed', [
+                    'trip_id' => $trip->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($reminder) {
+            $reminder->forceFill([
+                'status' => 'sent',
+                'sent_at' => now(),
+                'error_message' => null,
+            ])->save();
+            $this->lastWhatsAppReminder = $reminder;
         }
 
         return true;

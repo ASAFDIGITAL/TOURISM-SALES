@@ -24,10 +24,10 @@
     @endif
     <style>
         *, *::before, *::after { box-sizing: border-box; }
-        html { scroll-behavior: smooth; overflow-x: hidden; }
+        html { scroll-behavior: smooth; scroll-padding-top: 84px; overflow-x: clip; }
         body {
             margin: 0;
-            overflow-x: hidden;
+            overflow-x: clip;
             width: 100%;
             @if ($locale === 'ar')
                 font-family: 'Cairo', sans-serif;
@@ -46,10 +46,12 @@
         .nav {
             position: sticky;
             top: 0;
-            z-index: 40;
+            z-index: 60;
             background: rgba(15, 23, 42, 0.94);
             backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.55);
         }
         .nav-inner {
             display: flex;
@@ -132,10 +134,16 @@
         .hero {
             position: relative;
             overflow: hidden;
-            background: radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.18), transparent 45%),
-                        linear-gradient(155deg, #0b1320 0%, #0f172a 55%, #16243d 100%);
+            background:
+                radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.22), transparent 48%),
+                linear-gradient(155deg, rgba(11, 19, 32, 0.88) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(15, 23, 42, 0.90) 100%),
+                url('{{ asset('images/hero-tourism-bg.jpg') }}') center center / cover no-repeat;
             color: #ffffff;
             padding: 72px 0 84px;
+        }
+        .hero .container {
+            position: relative;
+            z-index: 2;
         }
         .hero-grid {
             display: grid;
@@ -585,9 +593,25 @@
         }
         .pricing-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 22px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px;
             align-items: stretch;
+        }
+        .plan-card.custom-plan {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 1.5px dashed #cbd5e1;
+        }
+        .btn-whatsapp-cta {
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+            color: #ffffff;
+            box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.5);
+        }
+        .btn-whatsapp-cta:hover {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+        }
+        @media (max-width: 1120px) {
+            .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         .plan-card {
             position: relative;
@@ -714,8 +738,502 @@
         }
         .wa-float:hover { transform: translateY(-2px); }
 
+        /* Interactive WhatsApp Automation Showcase */
+        .wa-showcase {
+            background: linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+            border-radius: 24px;
+            padding: 36px;
+            color: #ffffff;
+            border: 1px solid rgba(245, 158, 11, 0.28);
+            box-shadow: 0 28px 60px -24px rgba(15, 23, 42, 0.55);
+        }
+        .wa-showcase-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+            gap: 32px;
+            align-items: center;
+        }
+        .wa-flow-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .wa-flow-step {
+            text-align: start;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 16px;
+            padding: 16px 18px;
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            font-family: inherit;
+        }
+        .wa-flow-step:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+        .wa-flow-step.is-active {
+            background: rgba(245, 158, 11, 0.12);
+            border-color: #f59e0b;
+            color: #ffffff;
+            box-shadow: 0 12px 28px -14px rgba(245, 158, 11, 0.55);
+        }
+        .wa-flow-num {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: rgba(148, 163, 184, 0.18);
+            color: #e2e8f0;
+            font-weight: 800;
+            font-size: 0.88rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.25s ease;
+        }
+        .wa-flow-step.is-active .wa-flow-num {
+            background: #f59e0b;
+            color: #0f172a;
+        }
+        .wa-flow-step h4 {
+            margin: 0 0 4px;
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .wa-flow-step p {
+            margin: 0;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+        .wa-stage {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 20px;
+            padding: 24px;
+            min-height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .wa-scene {
+            display: none;
+            width: 100%;
+            animation: waSceneFade 0.4s ease;
+        }
+        .wa-scene.is-active {
+            display: block;
+        }
+        @keyframes waSceneFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Scene 1: Animated QR Scanner */
+        .wa-qr-demo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .wa-qr-frame {
+            width: 186px;
+            height: 186px;
+            background: #ffffff;
+            border-radius: 18px;
+            padding: 16px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.5);
+        }
+        .wa-qr-grid {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        .wa-qr-cell {
+            background: #0f172a;
+            border-radius: 2px;
+        }
+        .wa-qr-cell.w { background: transparent; }
+        .wa-qr-laser {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #10b981, #34d399, #10b981, transparent);
+            box-shadow: 0 0 14px 3px rgba(16, 185, 129, 0.75);
+            animation: waScanBeam 2.2s ease-in-out infinite;
+        }
+        @keyframes waScanBeam {
+            0%, 100% { top: 14px; }
+            50% { top: 168px; }
+        }
+        .wa-live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            border-radius: 9999px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #6ee7b7;
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+        .wa-pulse-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: waPulseRing 1.6s infinite;
+        }
+        @keyframes waPulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        /* Scene 2: Campaign Builder & Anti-Ban Pacing */
+        .wa-camp-card {
+            background: #1e293b;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 16px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .wa-camp-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            background: rgba(15, 23, 42, 0.65);
+            border-radius: 11px;
+            font-size: 0.84rem;
+        }
+        .wa-camp-bar {
+            width: 100%;
+            height: 10px;
+            border-radius: 9999px;
+            background: rgba(148, 163, 184, 0.2);
+            overflow: hidden;
+        }
+        .wa-camp-bar-fill {
+            height: 100%;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #f59e0b, #10b981);
+            animation: waProgressFlow 3s ease-in-out infinite;
+        }
+        @keyframes waProgressFlow {
+            0% { width: 22%; }
+            55% { width: 88%; }
+            100% { width: 100%; }
+        }
+        /* Scene 3: Animated WhatsApp Phone Mockup */
+        .wa-phone {
+            max-width: 310px;
+            margin: 0 auto;
+            background: #0b141a;
+            border: 3px solid #334155;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+        }
+        .wa-phone-head {
+            background: #1f2c34;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .wa-phone-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 0.78rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .wa-phone-body {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .wa-bubble {
+            background: #005c4b;
+            color: #e9edef;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 0.78rem;
+            line-height: 1.48;
+            animation: waPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .wa-bubble.b2 { animation-delay: 0.45s; }
+        .wa-bubble-img {
+            height: 76px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 48%, #0f172a 100%);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-end;
+            padding: 8px 10px;
+            font-weight: 800;
+            font-size: 0.8rem;
+            color: #ffffff;
+        }
+        .wa-bubble-pdf {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 8px;
+            padding: 8px 10px;
+        }
+        .wa-bubble-meta {
+            display: flex;
+            justify-content: flex-end;
+            gap: 4px;
+            font-size: 0.65rem;
+            color: #99d5c9;
+            margin-top: 4px;
+        }
+        @keyframes waPopIn {
+            from { opacity: 0; transform: scale(0.92) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Animated Counters & Why Choose Us */
+        .counters-band {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            padding: 58px 0;
+            color: #ffffff;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .counters-head {
+            text-align: center;
+            max-width: 720px;
+            margin: 0 auto 32px;
+        }
+        .counters-head h2 {
+            font-size: clamp(1.45rem, 2.6vw, 2.05rem);
+            font-weight: 800;
+            margin: 10px 0 10px;
+            color: #ffffff;
+        }
+        .counters-head p {
+            margin: 0;
+            font-size: 0.94rem;
+            color: #cbd5e1;
+        }
+        .counters-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .counter-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            border-radius: 16px;
+            padding: 22px 16px;
+            text-align: center;
+            backdrop-filter: blur(6px);
+        }
+        .counter-val {
+            font-size: clamp(1.85rem, 3vw, 2.4rem);
+            font-weight: 900;
+            color: #fbbf24;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+            direction: ltr;
+            display: inline-block;
+        }
+        .counter-label {
+            margin-top: 8px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        .why-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .why-card {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 14px;
+            padding: 18px 16px;
+        }
+        .why-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+        .why-card h3 {
+            margin: 0 0 6px;
+            font-size: 0.94rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .why-card p {
+            margin: 0;
+            font-size: 0.8rem;
+            line-height: 1.55;
+            color: #94a3b8;
+        }
+
+        /* Testimonials Carousel */
+        .reviews-wrap {
+            position: relative;
+        }
+        .reviews-viewport {
+            overflow: hidden;
+            border-radius: 18px;
+        }
+        .reviews-track {
+            display: flex;
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+            direction: ltr;
+        }
+        .review-slide {
+            flex: 0 0 33.3333%;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+        .review-card {
+            height: 100%;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 10px 26px -16px rgba(15, 23, 42, 0.18);
+            direction: {{ $isRtl ? 'rtl' : 'ltr' }};
+            text-align: {{ $isRtl ? 'right' : 'left' }};
+        }
+        .review-stars {
+            color: #f59e0b;
+            font-size: 0.95rem;
+            letter-spacing: 2px;
+        }
+        .review-quote {
+            margin: 0;
+            font-size: 0.88rem;
+            line-height: 1.65;
+            color: #334155;
+        }
+        .review-author {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+        }
+        .review-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #fbbf24;
+            font-weight: 800;
+            font-size: 0.84rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .review-author strong {
+            display: block;
+            font-size: 0.88rem;
+            color: #0f172a;
+        }
+        .review-author span {
+            font-size: 0.76rem;
+            color: #64748b;
+        }
+        .reviews-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 22px;
+        }
+        .rev-nav-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 9999px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        .rev-nav-btn:hover {
+            background: #0f172a;
+            color: #fbbf24;
+            border-color: #0f172a;
+        }
+        .rev-dots {
+            display: flex;
+            gap: 7px;
+        }
+        .rev-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 9999px;
+            border: 0;
+            background: #cbd5e1;
+            cursor: pointer;
+            padding: 0;
+            transition: all 0.25s ease;
+        }
+        .rev-dot.is-active {
+            width: 24px;
+            background: #f59e0b;
+        }
+
         @media (max-width: 960px) {
-            .hero-grid, .features-grid, .pricing-grid { grid-template-columns: minmax(0, 1fr); }
+            .hero-grid, .features-grid, .pricing-grid, .wa-showcase-grid { grid-template-columns: minmax(0, 1fr); }
+            .counters-grid, .why-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .review-slide { flex: 0 0 50%; }
             .fx-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .fx-converter-box { flex-direction: column; align-items: stretch; }
             .fx-conv-heading { justify-content: center; }
@@ -758,6 +1276,8 @@
             .plan-addons { padding: 16px; }
             .plan-addons .btn { width: 100%; }
             .cta-box { padding: 32px 18px; }
+            .counters-grid, .why-grid { grid-template-columns: 1fr; }
+            .review-slide { flex: 0 0 100%; }
             .wa-float { bottom: 14px; left: 14px; padding: 9px 14px; font-size: 0.8rem; }
         }
     </style>
@@ -858,6 +1378,59 @@
         </div>
     </section>
 
+    {{-- Animated Social Proof Counters & Why Choose Us --}}
+    <section id="why-us" class="counters-band">
+        <div class="container">
+            <div class="counters-head">
+                <span class="section-eyebrow" style="background: rgba(245, 158, 11, 0.16); color: #fbbf24;">★ {{ __('ui.landing_counters_eyebrow') }}</span>
+                <h2>{{ __('ui.landing_counters_title') }}</h2>
+                <p>{{ __('ui.landing_counters_subtitle') }}</p>
+            </div>
+
+            <div class="counters-grid" id="landingCounters">
+                <div class="counter-card">
+                    <div class="counter-val js-counter" data-target="350" data-suffix="+">350+</div>
+                    <div class="counter-label">{{ __('ui.counter_agencies_label') }}</div>
+                </div>
+                <div class="counter-card">
+                    <div class="counter-val js-counter" data-target="48000" data-suffix="+">48,000+</div>
+                    <div class="counter-label">{{ __('ui.counter_trips_label') }}</div>
+                </div>
+                <div class="counter-card">
+                    <div class="counter-val js-counter" data-target="120000" data-suffix="+">120,000+</div>
+                    <div class="counter-label">{{ __('ui.counter_messages_label') }}</div>
+                </div>
+                <div class="counter-card">
+                    <div class="counter-val">4.9 / 5 ★</div>
+                    <div class="counter-label">{{ __('ui.counter_rating_label') }}</div>
+                </div>
+            </div>
+
+            <div class="why-grid">
+                <div class="why-card">
+                    <div class="why-icon">⏱️</div>
+                    <h3>{{ __('ui.why_1_title') }}</h3>
+                    <p>{{ __('ui.why_1_desc') }}</p>
+                </div>
+                <div class="why-card">
+                    <div class="why-icon">🚀</div>
+                    <h3>{{ __('ui.why_2_title') }}</h3>
+                    <p>{{ __('ui.why_2_desc') }}</p>
+                </div>
+                <div class="why-card">
+                    <div class="why-icon">🎯</div>
+                    <h3>{{ __('ui.why_3_title') }}</h3>
+                    <p>{{ __('ui.why_3_desc') }}</p>
+                </div>
+                <div class="why-card">
+                    <div class="why-icon">🤝</div>
+                    <h3>{{ __('ui.why_4_title') }}</h3>
+                    <p>{{ __('ui.why_4_desc') }}</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
     {{-- Features --}}
     <section id="features" class="section">
         <div class="container">
@@ -897,6 +1470,122 @@
                     <div class="feature-icon">📊</div>
                     <h3>{{ __('ui.feat_analytics_title') }}</h3>
                     <p>{{ __('ui.feat_analytics_desc') }}</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Interactive Animated WhatsApp Automation & Campaigns Showcase --}}
+    <section id="whatsapp-automation" class="section">
+        <div class="container">
+            <div class="section-head">
+                <span class="section-eyebrow">⚡ {{ __('ui.landing_wa_eyebrow') }}</span>
+                <h2>{{ __('ui.landing_wa_title') }}</h2>
+                <p>{{ __('ui.landing_wa_subtitle') }}</p>
+            </div>
+
+            <div class="wa-showcase">
+                <div class="wa-showcase-grid">
+                    <div class="wa-flow-steps" id="waFlowSteps">
+                        <button type="button" class="wa-flow-step is-active" onclick="setWaScene(0)">
+                            <span class="wa-flow-num">1</span>
+                            <div>
+                                <h4>{{ __('ui.landing_wa_step1_title') }}</h4>
+                                <p>{{ __('ui.landing_wa_step1_desc') }}</p>
+                            </div>
+                        </button>
+                        <button type="button" class="wa-flow-step" onclick="setWaScene(1)">
+                            <span class="wa-flow-num">2</span>
+                            <div>
+                                <h4>{{ __('ui.landing_wa_step2_title') }}</h4>
+                                <p>{{ __('ui.landing_wa_step2_desc') }}</p>
+                            </div>
+                        </button>
+                        <button type="button" class="wa-flow-step" onclick="setWaScene(2)">
+                            <span class="wa-flow-num">3</span>
+                            <div>
+                                <h4>{{ __('ui.landing_wa_step3_title') }}</h4>
+                                <p>{{ __('ui.landing_wa_step3_desc') }}</p>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="wa-stage">
+                        {{-- Scene 0: QR Scan --}}
+                        <div class="wa-scene is-active" id="waScene0">
+                            <div class="wa-qr-demo">
+                                <div class="wa-qr-frame" aria-hidden="true">
+                                    <div class="wa-qr-grid">
+                                        @foreach ([1,1,1,0,1,1,1, 1,0,1,1,1,0,1, 1,1,1,0,1,1,1, 0,1,0,1,0,1,0, 1,1,1,1,0,1,1, 1,0,1,0,1,0,1, 1,1,1,0,1,1,0] as $bit)
+                                            <div class="wa-qr-cell {{ $bit ? '' : 'w' }}"></div>
+                                        @endforeach
+                                    </div>
+                                    <div class="wa-qr-laser"></div>
+                                </div>
+                                <div class="wa-live-pill">
+                                    <span class="wa-pulse-dot"></span>
+                                    <span>{{ __('ui.landing_wa_scene1_badge') }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Scene 1: Campaign & Safe Pacing --}}
+                        <div class="wa-scene" id="waScene1">
+                            <div class="wa-camp-card">
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                    <strong style="color:#fbbf24; font-size:0.9rem;">📣 {{ __('ui.landing_wa_scene2_title') }}</strong>
+                                    <span style="font-size:0.74rem; color:#6ee7b7; font-weight:700;">{{ __('ui.landing_wa_scene2_safe') }}</span>
+                                </div>
+                                <div class="wa-camp-row">
+                                    <span>✈️ {{ __('ui.landing_wa_scene2_pkg') }}</span>
+                                    <strong style="color:#fbbf24;">₪2,490</strong>
+                                </div>
+                                <div class="wa-camp-row">
+                                    <span>👥 {{ __('ui.landing_wa_scene2_audience') }}</span>
+                                    <strong style="color:#38bdf8;">480</strong>
+                                </div>
+                                <div>
+                                    <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:#94a3b8; margin-bottom:6px;">
+                                        <span>{{ __('ui.landing_wa_scene2_sending') }}</span>
+                                        <strong style="color:#34d399;">422 / 480</strong>
+                                    </div>
+                                    <div class="wa-camp-bar">
+                                        <div class="wa-camp-bar-fill"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Scene 2: Animated Customer Phone --}}
+                        <div class="wa-scene" id="waScene2">
+                            <div class="wa-phone">
+                                <div class="wa-phone-head">
+                                    <span class="wa-phone-avatar">TS</span>
+                                    <div>
+                                        <div style="font-size:0.84rem; font-weight:800; color:#ffffff;">{{ __('ui.landing_wa_scene3_agency') }}</div>
+                                        <div style="font-size:0.68rem; color:#34d399;">online</div>
+                                    </div>
+                                </div>
+                                <div class="wa-phone-body">
+                                    <div class="wa-bubble">
+                                        <div class="wa-bubble-img">✈️ {{ __('ui.landing_wa_scene2_pkg') }}</div>
+                                        <div>{{ __('ui.landing_wa_scene3_msg') }}</div>
+                                        <div class="wa-bubble-meta"><span>19:42</span><span style="color:#38bdf8;">✓✓</span></div>
+                                    </div>
+                                    <div class="wa-bubble b2">
+                                        <div class="wa-bubble-pdf">
+                                            <span style="font-size:1.2rem;">📄</span>
+                                            <div style="text-align:start;">
+                                                <div style="font-weight:700; font-size:0.76rem;">Trip_Dubai_Itinerary.pdf</div>
+                                                <div style="font-size:0.66rem; color:#94a3b8;">PDF &bull; 340 KB</div>
+                                            </div>
+                                        </div>
+                                        <div class="wa-bubble-meta"><span>19:42</span><span style="color:#38bdf8;">✓✓</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1001,6 +1690,20 @@
                                 </span>
                             </li>
                             <li>
+                                <span class="plan-check">{{ $plan->whatsapp_automation_enabled ? '✓' : '•' }}</span>
+                                <span style="{{ $plan->whatsapp_automation_enabled ? 'font-weight:700;' : 'opacity:0.65;' }}">
+                                    @if ($plan->whatsapp_automation_enabled)
+                                        @if ($plan->monthly_whatsapp_campaign_limit !== null)
+                                            {{ __('ui.plan_feat_wa_campaigns_limited', ['count' => number_format((int) $plan->monthly_whatsapp_campaign_limit)]) }}
+                                        @else
+                                            {{ __('ui.plan_feat_wa_campaigns_unlimited') }}
+                                        @endif
+                                    @else
+                                        {{ __('ui.plan_feat_wa_campaigns_no') }}
+                                    @endif
+                                </span>
+                            </li>
+                            <li>
                                 <span class="plan-check">{{ $plan->can_use_employee_reports ? '✓' : '•' }}</span>
                                 <span style="{{ $plan->can_use_employee_reports ? '' : 'opacity:0.65;' }}">
                                     {{ $plan->can_use_employee_reports ? __('ui.plan_feat_emp_reports_yes') : __('ui.plan_feat_emp_reports_no') }}
@@ -1018,21 +1721,111 @@
                         </a>
                     </div>
                 @endforeach
+
+                {{-- Custom / Enterprise Plan Card with Direct WhatsApp CTA --}}
+                <div class="plan-card custom-plan">
+                    <div class="plan-ribbon" style="background: #0f172a; color: #fbbf24;">{{ __('ui.plan_custom_ribbon') }}</div>
+
+                    <h3 class="plan-name">{{ __('ui.plan_custom_name') }}</h3>
+                    <p class="plan-desc">{{ __('ui.plan_custom_desc') }}</p>
+
+                    <div class="plan-price-row">
+                        <span class="plan-price" style="font-size: 1.75rem;">{{ __('ui.plan_custom_price') }}</span>
+                    </div>
+                    <div class="plan-annual-note" style="color: #0369a1;">{{ __('ui.plan_custom_note') }}</div>
+
+                    <ul class="plan-list">
+                        <li>
+                            <span class="plan-check">✓</span>
+                            <span>{{ __('ui.plan_custom_f1') }}</span>
+                        </li>
+                        <li>
+                            <span class="plan-check">✓</span>
+                            <span>{{ __('ui.plan_custom_f2') }}</span>
+                        </li>
+                        <li>
+                            <span class="plan-check">✓</span>
+                            <span>{{ __('ui.plan_custom_f3') }}</span>
+                        </li>
+                        <li>
+                            <span class="plan-check">✓</span>
+                            <span>{{ __('ui.plan_custom_f4') }}</span>
+                        </li>
+                    </ul>
+
+                    <a
+                        href="https://api.whatsapp.com/send?phone={{ $contactPhoneIntl }}&text={{ rawurlencode(__('ui.plan_custom_wa_prefill')) }}"
+                        target="_blank"
+                        rel="noopener"
+                        class="btn btn-whatsapp-cta"
+                        style="width: 100%; padding: 12px 16px;"
+                    >
+                        💬 {{ __('ui.plan_custom_cta') }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Customer Reviews Carousel --}}
+    <section id="reviews" class="section">
+        <div class="container">
+            <div class="section-head">
+                <span class="section-eyebrow">★★★★★ {{ __('ui.landing_reviews_eyebrow') }}</span>
+                <h2>{{ __('ui.landing_reviews_title') }}</h2>
+                <p>{{ __('ui.landing_reviews_subtitle') }}</p>
             </div>
 
-            <div class="plan-addons">
-                <div>
-                    <strong style="font-size: 0.95rem; color: #0f172a;">{{ __('ui.addons_banner_title') }}</strong>
-                    <div style="font-size: 0.85rem; color: #78350f; margin-top: 2px;">{{ __('ui.addons_banner_desc') }}</div>
+            @php
+                $dbReviews = isset($approvedReviews) && $approvedReviews->isNotEmpty()
+                    ? $approvedReviews->map(fn ($r) => [
+                        'initials' => $r->getInitials(),
+                        'name' => $r->author_name,
+                        'agency' => $r->getSubtitle(),
+                        'stars' => str_repeat('★', max(1, min(5, (int) $r->rating))),
+                        'text' => $r->review_text,
+                    ])->all()
+                    : [
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_1_name'), 0, 1)), 'name' => __('ui.rev_1_name'), 'agency' => __('ui.rev_1_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_1_text')],
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_2_name'), 0, 1)), 'name' => __('ui.rev_2_name'), 'agency' => __('ui.rev_2_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_2_text')],
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_3_name'), 0, 1)), 'name' => __('ui.rev_3_name'), 'agency' => __('ui.rev_3_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_3_text')],
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_4_name'), 0, 1)), 'name' => __('ui.rev_4_name'), 'agency' => __('ui.rev_4_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_4_text')],
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_5_name'), 0, 1)), 'name' => __('ui.rev_5_name'), 'agency' => __('ui.rev_5_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_5_text')],
+                        ['initials' => mb_strtoupper(mb_substr(__('ui.rev_6_name'), 0, 1)), 'name' => __('ui.rev_6_name'), 'agency' => __('ui.rev_6_agency'), 'stars' => '★★★★★', 'text' => __('ui.rev_6_text')],
+                    ];
+                $reviews = $dbReviews;
+            @endphp
+
+            <div class="reviews-wrap" id="reviewsCarousel">
+                <div class="reviews-viewport">
+                    <div class="reviews-track" id="reviewsTrack">
+                        @foreach ($reviews as $rev)
+                            <div class="review-slide">
+                                <article class="review-card">
+                                    <div>
+                                        <div class="review-stars" aria-label="Rating">{{ $rev['stars'] }}</div>
+                                        <p class="review-quote" style="margin-top: 10px;">"{{ $rev['text'] }}"</p>
+                                    </div>
+                                    <div class="review-author">
+                                        <span class="review-avatar">{{ $rev['initials'] }}</span>
+                                        <div>
+                                            <strong>{{ $rev['name'] }}</strong>
+                                            @if (! empty($rev['agency']))
+                                                <span>{{ $rev['agency'] }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </article>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
-                <a
-                    href="https://api.whatsapp.com/send?phone={{ $contactPhoneIntl }}&text={{ rawurlencode(__('ui.wa_sales_prefill')) }}"
-                    target="_blank"
-                    rel="noopener"
-                    class="btn btn-dark"
-                >
-                    {{ __('ui.talk_to_us_whatsapp') }} ({{ $contactPhoneDisplay }})
-                </a>
+
+                <div class="reviews-controls">
+                    <button type="button" class="rev-nav-btn" onclick="stepReviews(-1)" aria-label="Previous">&#8249;</button>
+                    <div class="rev-dots" id="reviewsDots"></div>
+                    <button type="button" class="rev-nav-btn" onclick="stepReviews(1)" aria-label="Next">&#8250;</button>
+                </div>
             </div>
         </div>
     </section>
@@ -1285,7 +2078,138 @@
             recalcLandingFx();
         }
 
-        document.addEventListener('DOMContentLoaded', recalcLandingFx);
+        let waSceneIdx = 0;
+        let waSceneTimer = null;
+
+        function setWaScene(idx, userClicked = true) {
+            waSceneIdx = idx;
+            document.querySelectorAll('#waFlowSteps .wa-flow-step').forEach((btn, i) => {
+                btn.classList.toggle('is-active', i === idx);
+            });
+            for (let i = 0; i < 3; i++) {
+                const scene = document.getElementById('waScene' + i);
+                if (scene) {
+                    scene.classList.toggle('is-active', i === idx);
+                }
+            }
+            if (userClicked && waSceneTimer) {
+                clearInterval(waSceneTimer);
+                waSceneTimer = setInterval(() => setWaScene((waSceneIdx + 1) % 3, false), 4200);
+            }
+        }
+
+        let revIndex = 0;
+        let revTimer = null;
+
+        function getReviewsPerView() {
+            if (window.innerWidth <= 640) return 1;
+            if (window.innerWidth <= 960) return 2;
+            return 3;
+        }
+
+        function renderReviewsCarousel() {
+            const track = document.getElementById('reviewsTrack');
+            const dotsWrap = document.getElementById('reviewsDots');
+            if (!track || !dotsWrap) return;
+
+            const totalSlides = track.children.length;
+            const perView = getReviewsPerView();
+            const maxIdx = Math.max(0, totalSlides - perView);
+            if (revIndex > maxIdx) revIndex = 0;
+            if (revIndex < 0) revIndex = maxIdx;
+
+            const pct = (100 / perView) * revIndex;
+            track.style.transform = 'translateX(-' + pct + '%)';
+
+            dotsWrap.innerHTML = '';
+            for (let i = 0; i <= maxIdx; i++) {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'rev-dot' + (i === revIndex ? ' is-active' : '');
+                dot.onclick = () => {
+                    revIndex = i;
+                    renderReviewsCarousel();
+                    resetReviewsAutoplay();
+                };
+                dotsWrap.appendChild(dot);
+            }
+        }
+
+        function stepReviews(delta) {
+            const track = document.getElementById('reviewsTrack');
+            if (!track) return;
+            const maxIdx = Math.max(0, track.children.length - getReviewsPerView());
+            revIndex = revIndex + delta;
+            if (revIndex > maxIdx) revIndex = 0;
+            if (revIndex < 0) revIndex = maxIdx;
+            renderReviewsCarousel();
+            resetReviewsAutoplay();
+        }
+
+        function resetReviewsAutoplay() {
+            if (revTimer) clearInterval(revTimer);
+            revTimer = setInterval(() => {
+                const track = document.getElementById('reviewsTrack');
+                if (!track) return;
+                const maxIdx = Math.max(0, track.children.length - getReviewsPerView());
+                revIndex = revIndex >= maxIdx ? 0 : revIndex + 1;
+                renderReviewsCarousel();
+            }, 5000);
+        }
+
+        function initLandingCounters() {
+            const box = document.getElementById('landingCounters');
+            if (!box) return;
+            const counters = box.querySelectorAll('.js-counter');
+            let started = false;
+
+            const animate = () => {
+                if (started) return;
+                started = true;
+                counters.forEach(el => {
+                    const target = parseInt(el.dataset.target || '0', 10);
+                    const suffix = el.dataset.suffix || '';
+                    const duration = 1200;
+                    const startTime = performance.now();
+
+                    const tick = (now) => {
+                        const progress = Math.min(1, (now - startTime) / duration);
+                        const eased = 1 - Math.pow(1 - progress, 3);
+                        const current = Math.floor(target * eased);
+                        el.textContent = current.toLocaleString('en-US') + suffix;
+                        if (progress < 1) {
+                            requestAnimationFrame(tick);
+                        } else {
+                            el.textContent = target.toLocaleString('en-US') + suffix;
+                        }
+                    };
+                    requestAnimationFrame(tick);
+                });
+            };
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    if (entries.some(e => e.isIntersecting)) {
+                        animate();
+                        observer.disconnect();
+                    }
+                }, { threshold: 0.25 });
+                observer.observe(box);
+            } else {
+                animate();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            recalcLandingFx();
+            if (document.getElementById('waFlowSteps')) {
+                waSceneTimer = setInterval(() => setWaScene((waSceneIdx + 1) % 3, false), 4200);
+            }
+            initLandingCounters();
+            renderReviewsCarousel();
+            resetReviewsAutoplay();
+            window.addEventListener('resize', renderReviewsCarousel);
+        });
     </script>
 </body>
 </html>

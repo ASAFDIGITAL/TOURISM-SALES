@@ -53,4 +53,10 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'evolution' => [
+        'url' => rtrim((string) env('EVOLUTION_API_URL', ''), '/'),
+        'api_key' => (string) env('EVOLUTION_API_KEY', ''),
+        'timeout' => (int) env('EVOLUTION_API_TIMEOUT', 20),
+    ],
+
 ];

@@ -4,11 +4,16 @@ namespace App\Filament\Agent\Resources;
 
 use App\Filament\Agent\Resources\CustomerResource\Pages;
 use App\Models\Customer;
+use App\Models\CustomerGroup;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class CustomerResource extends Resource
 {
@@ -76,11 +81,44 @@ class CustomerResource extends Resource
                     ->label(__('ui.passport_expires_at'))
                     ->helperText(__('ui.passport_6m_rule_helper'))
                     ->native(false),
+                Forms\Components\Select::make('groups')
+                    ->label(__('ui.customer_groups'))
+                    ->relationship(
+                        name: 'groups',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: fn (Builder $query) => $query
+                            ->where('customer_groups.tenant_id', Auth::user()?->getActiveTenantId())
+                            ->orderBy('customer_groups.name'),
+                    )
+                    ->multiple()
+                    ->preload()
+                    ->searchable()
+                    ->createOptionForm([
+                        Forms\Components\TextInput::make('name')
+                            ->label(__('ui.customer_group_name'))
+                            ->required()
+                            ->maxLength(120),
+                    ])
+                    ->createOptionUsing(function (array $data): int {
+                        $tenantId = Auth::user()?->getActiveTenantId();
+                        $group = CustomerGroup::withoutGlobalScopes()->firstOrCreate([
+                            'tenant_id' => $tenantId,
+                            'name' => trim((string) $data['name']),
+                        ]);
+
+                        return $group->id;
+                    })
+                    ->columnSpanFull(),
                 Forms\Components\Textarea::make('address')
                     ->label(__('ui.address'))
                     ->columnSpanFull(),
                 Forms\Components\Textarea::make('notes')
                     ->label(__('ui.notes'))
+                    ->columnSpanFull(),
+                Forms\Components\Toggle::make('whatsapp_opt_out')
+                    ->label(__('ui.customer_wa_opt_out_label'))
+                    ->helperText(__('ui.customer_wa_opt_out_help'))
+                    ->default(false)
                     ->columnSpanFull(),
             ]);
     }
@@ -98,6 +136,12 @@ class CustomerResource extends Resource
                 Tables\Columns\TextColumn::make('email')
                     ->label(__('ui.email'))
                     ->searchable(),
+                Tables\Columns\TextColumn::make('groups.name')
+                    ->label(__('ui.customer_groups'))
+                    ->badge()
+                    ->color('primary')
+                    ->separator(', ')
+                    ->placeholder('-'),
                 Tables\Columns\TextColumn::make('passport_number')
                     ->label(__('ui.passport_number'))
                     ->searchable(),
@@ -116,6 +160,17 @@ class CustomerResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('groups')
+                    ->label(__('ui.customer_groups'))
+                    ->relationship(
+                        name: 'groups',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: fn (Builder $query) => $query
+                            ->where('customer_groups.tenant_id', Auth::user()?->getActiveTenantId())
+                            ->orderBy('customer_groups.name'),
+                    )
+                    ->multiple()
+                    ->preload(),
                 Tables\Filters\Filter::make('passport_expiring')
                     ->label(__('ui.filter_passport_expiring'))
                     ->query(fn ($query) => $query
@@ -127,6 +182,98 @@ class CustomerResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('assign_to_group')
+                        ->label(__('ui.assign_customers_to_group'))
+                        ->icon('heroicon-o-user-group')
+                        ->color('primary')
+                        ->form([
+                            Forms\Components\Select::make('group_id')
+                                ->label(__('ui.choose_existing_group'))
+                                ->options(fn (): array => CustomerGroup::query()
+                                    ->where('tenant_id', Auth::user()?->getActiveTenantId())
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->all())
+                                ->searchable(),
+                            Forms\Components\TextInput::make('new_group_name')
+                                ->label(__('ui.or_create_new_group'))
+                                ->placeholder(__('ui.customer_group_name_placeholder'))
+                                ->maxLength(120),
+                        ])
+                        ->action(function (Collection $records, array $data): void {
+                            $tenantId = Auth::user()?->getActiveTenantId();
+                            $newName = trim((string) ($data['new_group_name'] ?? ''));
+
+                            $group = null;
+                            if ($newName !== '') {
+                                $group = CustomerGroup::withoutGlobalScopes()->firstOrCreate([
+                                    'tenant_id' => $tenantId,
+                                    'name' => $newName,
+                                ]);
+                            } elseif (! empty($data['group_id'])) {
+                                $group = CustomerGroup::query()
+                                    ->where('tenant_id', $tenantId)
+                                    ->find((int) $data['group_id']);
+                            }
+
+                            if (! $group) {
+                                Notification::make()
+                                    ->warning()
+                                    ->title(__('ui.select_or_create_group_error'))
+                                    ->send();
+
+                                return;
+                            }
+
+                            $group->customers()->syncWithoutDetaching($records->pluck('id')->all());
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('ui.customers_added_to_group_success', [
+                                    'count' => $records->count(),
+                                    'group' => $group->name,
+                                ]))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
+                    Tables\Actions\BulkAction::make('remove_from_group')
+                        ->label(__('ui.remove_customers_from_group'))
+                        ->icon('heroicon-o-user-minus')
+                        ->color('gray')
+                        ->form([
+                            Forms\Components\Select::make('group_id')
+                                ->label(__('ui.customer_groups'))
+                                ->options(fn (): array => CustomerGroup::query()
+                                    ->where('tenant_id', Auth::user()?->getActiveTenantId())
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->all())
+                                ->required()
+                                ->searchable(),
+                        ])
+                        ->action(function (Collection $records, array $data): void {
+                            $tenantId = Auth::user()?->getActiveTenantId();
+                            $group = CustomerGroup::query()
+                                ->where('tenant_id', $tenantId)
+                                ->find((int) ($data['group_id'] ?? 0));
+
+                            if (! $group) {
+                                return;
+                            }
+
+                            $group->customers()->detach($records->pluck('id')->all());
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('ui.customers_removed_from_group_success', [
+                                    'count' => $records->count(),
+                                    'group' => $group->name,
+                                ]))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

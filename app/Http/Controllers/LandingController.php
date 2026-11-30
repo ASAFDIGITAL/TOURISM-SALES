@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AgencyReview;
 use App\Models\Plan;
 use App\Services\ExchangeRateService;
 use Illuminate\View\View;
@@ -66,8 +67,20 @@ class LandingController extends Controller
             }
         }
 
+        $approvedReviews = collect();
+        try {
+            $approvedReviews = AgencyReview::query()
+                ->where('is_approved', true)
+                ->orderBy('sort_order')
+                ->latest()
+                ->get();
+        } catch (\Throwable) {
+            $approvedReviews = collect();
+        }
+
         return view('landing', [
             'plans' => $plans,
+            'approvedReviews' => $approvedReviews,
             'locale' => $locale,
             'isRtl' => $isRtl,
             'contactPhoneDisplay' => '050-231-1554',

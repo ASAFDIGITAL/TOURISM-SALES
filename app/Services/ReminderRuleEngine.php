@@ -383,10 +383,11 @@ class ReminderRuleEngine
             }
         }
 
-        // 2. Notify Customer (Email / SMS via InforU) with monthly plan quota enforcement
+        // 2. Notify Customer (Email / SMS via InforU / Direct WhatsApp) with monthly plan quota enforcement
         if (in_array($rule->recipient_type, ['customer', 'both'], true) && $trip->customer) {
             $canEmail = !$tenant || $tenant->canUseChannel('email');
             $canSms = !$tenant || $tenant->canUseChannel('sms');
+            $canWhatsApp = $tenant && $tenant->canUseChannel('whatsapp') && $tenant->hasWhatsAppAutomationEnabled();
 
             if ($canEmail && $rule->usesChannel('email') && filled($trip->customer->email)) {
                 if ($tenant && ! $tenant->hasMonthlyEmailQuota()) {
@@ -419,6 +420,26 @@ class ReminderRuleEngine
                     if ($result['success']) {
                         $this->tripMessageService->logSentMessage($trip, 'sms', $smsText);
                         $channelsSent[] = 'sms';
+                    }
+                }
+            }
+
+            if ($canWhatsApp && $rule->usesChannel('whatsapp') && filled($trip->customer->phone)) {
+                if (! $tenant->isWhatsAppConnected()) {
+                    $notes[] = 'whatsapp_not_connected';
+                } else {
+                    $waSent = $this->tripMessageService->sendDirectWhatsApp(
+                        trip: $trip,
+                        recipientPhone: $trip->customer->phone,
+                        body: $payload['body'],
+                        locale: $payload['lang'],
+                        attachItinerary: $rule->template_type === TripMessageService::TEMPLATE_TRIP_SUMMARY,
+                    );
+
+                    if ($waSent) {
+                        $channelsSent[] = 'whatsapp';
+                    } else {
+                        $notes[] = 'whatsapp_failed';
                     }
                 }
             }

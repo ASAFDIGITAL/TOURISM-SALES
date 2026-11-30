@@ -390,7 +390,18 @@
                                         @endif
                                     </span>
                                 </td>
-                                <td class="font-semibold">{{ number_format($row['whatsapp']) }}</td>
+                                <td>
+                                    <span class="font-bold">{{ number_format($row['whatsapp']) }}</span>
+                                    @if ($row['wa_enabled'])
+                                        <span class="dr-quota-sub">
+                                            @if ($row['wa_month_limit'] !== null)
+                                                {{ __('ui.delivery_monthly_quota_short', ['used' => $row['wa_month_used'], 'limit' => $row['wa_month_limit']]) }}
+                                            @else
+                                                {{ __('ui.delivery_unlimited_short') }}
+                                            @endif
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="font-semibold">{{ number_format($row['push']) }}</td>
                                 <td>
                                     @if ($row['failed'] > 0)

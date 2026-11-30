@@ -64,7 +64,9 @@ class SendTripMessageAction
 
         $options = [];
         if (!$tenant || $tenant->canUseChannel('whatsapp')) {
-            $options['whatsapp'] = 'WhatsApp';
+            $options['whatsapp'] = $tenant?->isWhatsAppConnected()
+                ? __('ui.wa_channel_direct_badge')
+                : 'WhatsApp';
         }
         if (!$tenant || $tenant->canUseChannel('sms')) {
             $options['sms'] = 'SMS';
@@ -81,7 +83,10 @@ class SendTripMessageAction
      */
     private static function getInitialFormData(Trip $trip, string $defaultTemplate): array
     {
-        $tenantLang = $trip->tenant?->language ?? 'he';
+        $activeLocale = app()->getLocale();
+        $tenantLang = in_array($activeLocale, ['he', 'ar', 'en'], true)
+            ? $activeLocale
+            : ($trip->tenant?->language ?? 'he');
         $defaultLang = in_array($tenantLang, ['he', 'ar', 'en'], true) ? $tenantLang : 'he';
         $built = app(TripMessageService::class)->buildMessage($trip, $defaultTemplate, $defaultLang);
         $allowed = self::allowedSendChannels($trip);
@@ -156,6 +161,12 @@ class SendTripMessageAction
                         return null;
                     }
 
+                    if ($get('channel') === 'whatsapp' && $tenant->isWhatsAppConnected()) {
+                        return __('ui.wa_channel_direct_helper', [
+                            'phone' => $tenant->whatsapp_phone ?: '-',
+                        ]);
+                    }
+
                     if ($get('channel') === 'sms') {
                         $limit = $tenant->getMonthlySmsLimit();
                         if ($limit !== null) {
@@ -218,7 +229,8 @@ class SendTripMessageAction
 
             Forms\Components\Toggle::make('attach_itinerary')
                 ->label(__('ui.attach_itinerary_pdf'))
-                ->visible(fn (Get $get): bool => $get('channel') === 'email'),
+                ->visible(fn (Get $get): bool => $get('channel') === 'email'
+                    || ($get('channel') === 'whatsapp' && (bool) $trip->tenant?->isWhatsAppConnected())),
         ];
     }
 
@@ -231,6 +243,34 @@ class SendTripMessageAction
 
         if ($channel === 'whatsapp') {
             $phone = (string) ($data['recipient_phone'] ?? '');
+            $attachPdf = (bool) ($data['attach_itinerary'] ?? false);
+
+            if ($trip->tenant?->isWhatsAppConnected()) {
+                $sent = $service->sendDirectWhatsApp(
+                    trip: $trip,
+                    recipientPhone: $phone,
+                    body: $body,
+                    locale: $lang,
+                    attachItinerary: $attachPdf,
+                );
+
+                if ($sent) {
+                    Notification::make()
+                        ->success()
+                        ->title(__('ui.wa_direct_sent_success'))
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->danger()
+                    ->title(__('ui.wa_direct_sent_failed'))
+                    ->send();
+
+                return;
+            }
+
             $url = $service->buildWhatsAppUrl($phone, $body);
             $service->logSentMessage($trip, 'whatsapp', $body);
 
@@ -256,6 +296,16 @@ class SendTripMessageAction
             }
 
             if ($tenant && ! $tenant->hasMonthlySmsQuota()) {
+                try {
+                    app(\App\Services\AdminTenantAutomationService::class)->notifyQuotaReached(
+                        $tenant,
+                        'sms',
+                        $tenant->getMonthlySmsSentCount(),
+                        (int) $tenant->getMonthlySmsLimit(),
+                    );
+                } catch (\Throwable) {
+                }
+
                 Notification::make()
                     ->danger()
                     ->title(__('ui.sms_quota_reached_title'))
@@ -299,6 +349,16 @@ class SendTripMessageAction
 
         $tenant = $trip->tenant;
         if ($tenant && ! $tenant->hasMonthlyEmailQuota()) {
+            try {
+                app(\App\Services\AdminTenantAutomationService::class)->notifyQuotaReached(
+                    $tenant,
+                    'email',
+                    $tenant->getMonthlyEmailSentCount(),
+                    (int) $tenant->getMonthlyEmailLimit(),
+                );
+            } catch (\Throwable) {
+            }
+
             Notification::make()
                 ->danger()
                 ->title(__('ui.email_quota_reached_title'))

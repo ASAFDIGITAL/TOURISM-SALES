@@ -23,6 +23,12 @@ class Tenant extends Model
         'extra_seats',
         'extra_email_quota',
         'extra_sms_quota',
+        'whatsapp_automation_enabled',
+        'extra_whatsapp_campaign_quota',
+        'whatsapp_instance_name',
+        'whatsapp_status',
+        'whatsapp_phone',
+        'whatsapp_connected_at',
         'is_trial',
         'trial_ends_at',
         'trial_drip_steps_sent',
@@ -51,6 +57,9 @@ class Tenant extends Model
         'extra_seats' => 'integer',
         'extra_email_quota' => 'integer',
         'extra_sms_quota' => 'integer',
+        'whatsapp_automation_enabled' => 'boolean',
+        'extra_whatsapp_campaign_quota' => 'integer',
+        'whatsapp_connected_at' => 'datetime',
         'is_trial' => 'boolean',
         'trial_ends_at' => 'datetime',
         'trial_drip_steps_sent' => 'array',
@@ -319,6 +328,92 @@ class Tenant extends Model
         return $limit === null || $this->getMonthlyPackageCreatedCount() < $limit;
     }
 
+    public function hasWhatsAppAutomationEnabled(): bool
+    {
+        if ($this->whatsapp_automation_enabled !== null) {
+            return (bool) $this->whatsapp_automation_enabled;
+        }
+
+        if ($this->plan) {
+            return (bool) $this->plan->whatsapp_automation_enabled;
+        }
+
+        return false;
+    }
+
+    public function isWhatsAppConnected(): bool
+    {
+        return $this->hasWhatsAppAutomationEnabled()
+            && $this->whatsapp_status === 'connected'
+            && filled($this->whatsapp_instance_name);
+    }
+
+    public function getOrCreateWhatsAppInstanceName(): string
+    {
+        if (filled($this->whatsapp_instance_name)) {
+            return (string) $this->whatsapp_instance_name;
+        }
+
+        $name = 'tenant_' . $this->id;
+        $this->forceFill(['whatsapp_instance_name' => $name])->save();
+
+        return $name;
+    }
+
+    public function getMonthlyWhatsAppCampaignLimit(): ?int
+    {
+        if (! $this->hasWhatsAppAutomationEnabled()) {
+            return 0;
+        }
+
+        if (! $this->plan) {
+            return (int) $this->extra_whatsapp_campaign_quota;
+        }
+
+        if ($this->plan->monthly_whatsapp_campaign_limit === null) {
+            return null;
+        }
+
+        return max(0, (int) $this->plan->monthly_whatsapp_campaign_limit + (int) $this->extra_whatsapp_campaign_quota);
+    }
+
+    public function getMonthlyWhatsAppCampaignSentCount(?\Carbon\Carbon $month = null): int
+    {
+        $target = $month ? $month->copy() : now();
+
+        try {
+            return WhatsAppCampaignRecipient::withoutGlobalScopes()
+                ->where('tenant_id', $this->id)
+                ->where('status', WhatsAppCampaignRecipient::STATUS_SENT)
+                ->whereBetween('sent_at', [
+                    $target->copy()->startOfMonth(),
+                    $target->copy()->endOfMonth(),
+                ])
+                ->count();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    public function getRemainingMonthlyWhatsAppCampaigns(): ?int
+    {
+        $limit = $this->getMonthlyWhatsAppCampaignLimit();
+
+        return $limit === null ? null : max(0, $limit - $this->getMonthlyWhatsAppCampaignSentCount());
+    }
+
+    public function hasMonthlyWhatsAppCampaignQuota(int $needed = 1): bool
+    {
+        $limit = $this->getMonthlyWhatsAppCampaignLimit();
+
+        return $limit === null || ($this->getMonthlyWhatsAppCampaignSentCount() + $needed) <= $limit;
+    }
+
+    public function whatsappCampaigns()
+    {
+        return $this->hasMany(WhatsAppCampaign::class);
+    }
+
     public function travelPackages()
     {
         return $this->hasMany(TravelPackage::class);
@@ -337,6 +432,11 @@ class Tenant extends Model
     public function customers()
     {
         return $this->hasMany(Customer::class);
+    }
+
+    public function customerGroups()
+    {
+        return $this->hasMany(CustomerGroup::class);
     }
 
     public function hotels()

@@ -30,6 +30,12 @@ class MessagingQuotaWidget extends BaseWidget
         $smsRemaining = $tenant->getRemainingMonthlySms();
         $smsColor = $this->resolveUsageColor($smsSent, $smsLimit);
 
+        $waEnabled = $tenant->hasWhatsAppAutomationEnabled();
+        $waSent = $tenant->getMonthlyWhatsAppCampaignSentCount();
+        $waLimit = $tenant->getMonthlyWhatsAppCampaignLimit();
+        $waRemaining = $tenant->getRemainingMonthlyWhatsAppCampaigns();
+        $waColor = $waEnabled ? $this->resolveUsageColor($waSent, $waLimit) : 'gray';
+
         $ruleLogsMonthly = ReminderRuleLog::query()
             ->whereHas('rule', fn ($q) => $q->where('tenant_id', $tenant->id))
             ->whereBetween('sent_at', [now()->startOfMonth(), now()->endOfMonth()])
@@ -63,6 +69,20 @@ class MessagingQuotaWidget extends BaseWidget
                 )
                 ->descriptionIcon('heroicon-m-chat-bubble-left-ellipsis')
                 ->color($smsColor),
+
+            Stat::make(
+                __('ui.monthly_wa_usage'),
+                ! $waEnabled ? '—' : ($waLimit !== null ? "{$waSent} / {$waLimit}" : "{$waSent} / ∞")
+            )
+                ->description(
+                    ! $waEnabled
+                        ? __('ui.plan_feat_wa_campaigns_no')
+                        : ($waLimit !== null
+                            ? __('ui.quota_remaining_label', ['count' => $waRemaining])
+                            : __('ui.unlimited_quota'))
+                )
+                ->descriptionIcon('heroicon-m-megaphone')
+                ->color($waColor),
 
             Stat::make(
                 __('ui.auto_reminders_sent_this_month'),

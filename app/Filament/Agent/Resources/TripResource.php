@@ -798,6 +798,15 @@ class TripResource extends Resource
                     ->url(fn (Trip $record): string => $record->getPortalUrl(), shouldOpenInNewTab: true),
                 \App\Filament\Agent\Actions\SendTripMessageAction::makeTableAction(),
                 \App\Filament\Agent\Actions\DownloadItineraryAction::makeTableAction(),
+                Tables\Actions\Action::make('duplicate')
+                    ->label(__('ui.duplicate'))
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->action(function (Trip $record) {
+                        $copy = self::duplicateRecord($record);
+
+                        return redirect()->to(self::getUrl('edit', ['record' => $copy]));
+                    }),
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
             ])
@@ -806,6 +815,37 @@ class TripResource extends Resource
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function duplicateRecord(Trip $record): Trip
+    {
+        $source = $record->fresh() ?? $record;
+        $copy = $source->replicate([
+            'public_token',
+            'portal_views_count',
+            'portal_last_viewed_at',
+            'quote_approved_at',
+            'quote_approved_by_name',
+            'created_at',
+            'updated_at',
+        ]);
+
+        $copy->title = trim($record->title . ' ' . __('ui.copy_suffix'));
+        $copy->status = $record->isQuote() ? Trip::STATUS_QUOTE : Trip::STATUS_DRAFT;
+        $copy->public_token = Trip::generateShortToken();
+        $copy->portal_views_count = 0;
+        $copy->portal_last_viewed_at = null;
+        $copy->quote_approved_at = null;
+        $copy->quote_approved_by_name = null;
+        $copy->created_by_user_id = auth()->id() ?: $record->created_by_user_id;
+        $copy->save();
+
+        \Filament\Notifications\Notification::make()
+            ->success()
+            ->title(__('ui.trip_duplicated_success'))
+            ->send();
+
+        return $copy;
     }
 
     public static function getRelations(): array

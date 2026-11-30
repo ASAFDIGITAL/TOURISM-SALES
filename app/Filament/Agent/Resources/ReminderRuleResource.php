@@ -54,7 +54,12 @@ class ReminderRuleResource extends Resource
             'email' => __('ui.email'),
             'sms' => 'SMS (InforU)',
         ];
-        $allowed = $tenant ? $tenant->getAllowedChannels() : ['push', 'email', 'sms'];
+        if (! $tenant || $tenant->hasWhatsAppAutomationEnabled()) {
+            $all['whatsapp'] = $tenant?->isWhatsAppConnected()
+                ? __('ui.wa_channel_direct_badge')
+                : 'WhatsApp';
+        }
+        $allowed = $tenant ? $tenant->getAllowedChannels() : ['push', 'email', 'sms', 'whatsapp'];
 
         return array_intersect_key($all, array_flip($allowed));
     }
@@ -69,6 +74,7 @@ class ReminderRuleResource extends Resource
                 'push' => 'Push',
                 'email' => __('ui.email'),
                 'sms' => 'SMS',
+                'whatsapp' => 'WhatsApp',
                 default => $ch,
             };
         }

@@ -136,6 +136,9 @@ class PlanResource extends Resource
                         Forms\Components\Toggle::make('can_use_employee_reports')
                             ->label(__('ui.employee_performance_reports'))
                             ->default(false),
+                        Forms\Components\Toggle::make('whatsapp_automation_enabled')
+                            ->label(__('ui.wa_automation_enabled_label'))
+                            ->default(false),
                         Forms\Components\Toggle::make('is_featured')
                             ->label(__('ui.featured_plan_badge'))
                             ->default(false),
@@ -171,8 +174,14 @@ class PlanResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->placeholder('7'),
+                        Forms\Components\TextInput::make('monthly_whatsapp_campaign_limit')
+                            ->label(__('ui.monthly_wa_campaign_limit_label'))
+                            ->helperText(__('ui.leave_empty_unlimited'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->placeholder('500'),
                     ])
-                    ->columns(3),
+                    ->columns(2),
             ]);
     }
 

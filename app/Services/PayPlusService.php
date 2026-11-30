@@ -530,5 +530,11 @@ class PayPlusService
                 tone: 'danger',
             );
         }
+
+        // Also automatically alert the agency via Admin WhatsApp + Branded Email so they can fix their card
+        try {
+            app(AdminTenantAutomationService::class)->notifyPaymentFailed($tenant, $invoice);
+        } catch (\Throwable) {
+        }
     }
 }

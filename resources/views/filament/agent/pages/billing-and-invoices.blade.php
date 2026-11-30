@@ -188,6 +188,18 @@
                                         {{ __('ui.plan_feat_packages_limited', ['count' => $plan->monthly_package_limit]) }}
                                     @endif
                                 </div>
+                                <div style="{{ $plan->whatsapp_automation_enabled ? 'color:#059669; font-weight:700;' : 'opacity:0.65;' }}">
+                                    •
+                                    @if ($plan->whatsapp_automation_enabled)
+                                        @if ($plan->monthly_whatsapp_campaign_limit !== null)
+                                            {{ __('ui.plan_feat_wa_campaigns_limited', ['count' => number_format((int) $plan->monthly_whatsapp_campaign_limit)]) }}
+                                        @else
+                                            {{ __('ui.plan_feat_wa_campaigns_unlimited') }}
+                                        @endif
+                                    @else
+                                        {{ __('ui.plan_feat_wa_campaigns_no') }}
+                                    @endif
+                                </div>
                             </div>
                         </div>
 
@@ -242,6 +254,26 @@
                         @endif
                     </div>
                 @endforeach
+            </div>
+
+            <div style="margin-top: 16px; padding: 14px 18px; border-radius: 14px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <div style="font-size: 0.9rem; font-weight: 800; color: #b45309;">
+                        📣 {{ __('ui.wa_addon_banner_title') }}
+                    </div>
+                    <div style="font-size: 0.8rem; color: #78350f; margin-top: 2px;">
+                        {{ __('ui.wa_addon_banner_desc') }}
+                    </div>
+                </div>
+                <x-filament::button
+                    wire:click="requestExtraWhatsAppQuotaTicket"
+                    wire:loading.attr="disabled"
+                    color="primary"
+                    size="sm"
+                    icon="heroicon-o-ticket"
+                >
+                    {{ __('ui.wa_buy_extra_quota_btn') }}
+                </x-filament::button>
             </div>
         </x-filament::section>
 

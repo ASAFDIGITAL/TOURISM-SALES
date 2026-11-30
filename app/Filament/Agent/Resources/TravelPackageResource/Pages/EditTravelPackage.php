@@ -26,6 +26,19 @@ class EditTravelPackage extends EditRecord
                 ->color('primary')
                 ->url(fn (): string => TripResource::getUrl('create', ['package_id' => $this->record->id])),
 
+            Actions\Action::make('duplicate')
+                ->label(__('ui.duplicate'))
+                ->icon('heroicon-o-document-duplicate')
+                ->color('gray')
+                ->action(function () {
+                    $copy = TravelPackageResource::duplicateRecord($this->record);
+                    if (! $copy) {
+                        return null;
+                    }
+
+                    return $this->redirect(TravelPackageResource::getUrl('edit', ['record' => $copy]));
+                }),
+
             Actions\DeleteAction::make(),
         ];
     }

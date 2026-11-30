@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\SystemSetting;
+use App\Services\EvolutionWhatsAppService;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Support\Facades\Auth;
+
+class AdminWhatsAppConnect extends Page
+{
+    protected static ?string $navigationIcon = 'heroicon-o-chat-bubble-oval-left-ellipsis';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static string $view = 'filament.pages.admin-whatsapp-connect';
+
+    public ?string $qrBase64 = null;
+
+    public bool $isScanning = false;
+
+    public ?string $errorMessage = null;
+
+    public string $testPhone = '';
+
+    public bool $autoPaymentFailed = true;
+
+    public bool $autoQuotaReached = true;
+
+    public bool $autoSubscriptionCancelled = true;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('ui.admin_wa_nav');
+    }
+
+    public function getTitle(): string
+    {
+        return __('ui.admin_wa_title');
+    }
+
+    public function getSubheading(): ?string
+    {
+        return __('ui.admin_wa_subtitle');
+    }
+
+    public function mount(): void
+    {
+        $this->testPhone = (string) (Auth::user()?->phone ?? '');
+        $this->autoPaymentFailed = SystemSetting::getBool('admin_auto_payment_failed_enabled', true);
+        $this->autoQuotaReached = SystemSetting::getBool('admin_auto_quota_reached_enabled', true);
+        $this->autoSubscriptionCancelled = SystemSetting::getBool('admin_auto_subscription_cancelled_enabled', true);
+
+        if (SystemSetting::getValue('admin_whatsapp_instance')) {
+            app(EvolutionWhatsAppService::class)->refreshAdminStatus();
+        }
+    }
+
+    public function startConnect(): void
+    {
+        $this->errorMessage = null;
+        $result = app(EvolutionWhatsAppService::class)->connectAdminInstance();
+
+        if (! $result['success']) {
+            $this->isScanning = false;
+            $this->qrBase64 = null;
+            $this->errorMessage = __('ui.wa_connect_failed');
+
+            Notification::make()
+                ->danger()
+                ->title(__('ui.wa_connect_failed'))
+                ->send();
+
+            return;
+        }
+
+        if ($result['state'] === 'open') {
+            $this->isScanning = false;
+            $this->qrBase64 = null;
+
+            Notification::make()
+                ->success()
+                ->title(__('ui.wa_connected_success'))
+                ->send();
+
+            return;
+        }
+
+        $this->qrBase64 = $result['qr_base64'];
+        $this->isScanning = true;
+    }
+
+    public function pollConnectionStatus(): void
+    {
+        if (! $this->isScanning) {
+            return;
+        }
+
+        $result = app(EvolutionWhatsAppService::class)->refreshAdminStatus();
+        if ($result['state'] === 'open') {
+            $this->isScanning = false;
+            $this->qrBase64 = null;
+
+            Notification::make()
+                ->success()
+                ->title(__('ui.wa_connected_success'))
+                ->send();
+        }
+    }
+
+    public function refreshConnection(): void
+    {
+        app(EvolutionWhatsAppService::class)->refreshAdminStatus();
+    }
+
+    public function disconnect(): void
+    {
+        app(EvolutionWhatsAppService::class)->disconnectAdminInstance();
+        $this->qrBase64 = null;
+        $this->isScanning = false;
+        $this->errorMessage = null;
+
+        Notification::make()
+            ->success()
+            ->title(__('ui.wa_disconnected_success'))
+            ->send();
+    }
+
+    public function sendTestMessage(): void
+    {
+        $phone = trim($this->testPhone);
+        if ($phone === '') {
+            Notification::make()
+                ->danger()
+                ->title(__('ui.wa_enter_phone_error'))
+                ->send();
+
+            return;
+        }
+
+        $res = app(EvolutionWhatsAppService::class)->sendAdminText(
+            $phone,
+            __('ui.wa_test_message_body', ['agency' => 'TOURISM-SALES Admin']),
+        );
+
+        if ($res['success']) {
+            Notification::make()
+                ->success()
+                ->title(__('ui.wa_test_sent_success'))
+                ->send();
+        } else {
+            Notification::make()
+                ->danger()
+                ->title($res['error'] ?: __('ui.wa_test_sent_failed'))
+                ->send();
+        }
+    }
+
+    public function saveAutomationSettings(): void
+    {
+        SystemSetting::setValue('admin_auto_payment_failed_enabled', $this->autoPaymentFailed ? '1' : '0');
+        SystemSetting::setValue('admin_auto_quota_reached_enabled', $this->autoQuotaReached ? '1' : '0');
+        SystemSetting::setValue('admin_auto_subscription_cancelled_enabled', $this->autoSubscriptionCancelled ? '1' : '0');
+
+        Notification::make()
+            ->success()
+            ->title(__('ui.settings_saved'))
+            ->send();
+    }
+
+    public function isAdminConnected(): bool
+    {
+        return app(EvolutionWhatsAppService::class)->isAdminConnected();
+    }
+
+    public function getAdminPhone(): ?string
+    {
+        return SystemSetting::getValue('admin_whatsapp_phone');
+    }
+
+    public function getAdminConnectedAt(): ?string
+    {
+        $raw = SystemSetting::getValue('admin_whatsapp_connected_at');
+
+        return $raw ? \Carbon\Carbon::parse($raw)->format('d/m/Y H:i') : null;
+    }
+}

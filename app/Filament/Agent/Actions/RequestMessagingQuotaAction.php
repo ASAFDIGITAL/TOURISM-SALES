@@ -19,6 +19,8 @@ class RequestMessagingQuotaAction
     public static function getBundleOptions(): array
     {
         return [
+            'wa_500' => __('ui.quota_bundle_wa_500'),
+            'wa_1000' => __('ui.quota_bundle_wa_1000'),
             'sms_100' => __('ui.quota_bundle_sms_100'),
             'sms_300' => __('ui.quota_bundle_sms_300'),
             'sms_1000' => __('ui.quota_bundle_sms_1000'),

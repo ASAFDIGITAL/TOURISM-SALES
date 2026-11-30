@@ -56,15 +56,30 @@ class Trip extends Model
                 $trip->created_by_user_id = Auth::id();
             }
             if (empty($trip->public_token)) {
-                $trip->public_token = Str::random(32);
+                $trip->public_token = self::generateShortToken();
             }
         });
+    }
+
+    public static function generateShortToken(int $length = 8): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $max = strlen($alphabet) - 1;
+
+        do {
+            $token = '';
+            for ($i = 0; $i < $length; $i++) {
+                $token .= $alphabet[random_int(0, $max)];
+            }
+        } while (static::withoutGlobalScopes()->where('public_token', $token)->exists());
+
+        return $token;
     }
 
     public function getOrCreatePublicToken(): string
     {
         if (empty($this->public_token)) {
-            $this->forceFill(['public_token' => Str::random(32)])->save();
+            $this->forceFill(['public_token' => self::generateShortToken()])->save();
         }
 
         return (string) $this->public_token;

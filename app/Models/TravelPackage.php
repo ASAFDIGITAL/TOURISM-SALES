@@ -67,7 +67,7 @@ class TravelPackage extends Model
                 $package->created_by_user_id = Auth::id();
             }
             if (empty($package->public_token)) {
-                $package->public_token = Str::random(24);
+                $package->public_token = self::generateShortToken();
             }
             if (empty($package->currency)) {
                 $package->currency = $package->tenant?->currency ?: 'ILS';
@@ -102,10 +102,25 @@ class TravelPackage extends Model
         return $this->hasMany(Trip::class);
     }
 
+    public static function generateShortToken(int $length = 7): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $max = strlen($alphabet) - 1;
+
+        do {
+            $token = '';
+            for ($i = 0; $i < $length; $i++) {
+                $token .= $alphabet[random_int(0, $max)];
+            }
+        } while (static::withoutGlobalScopes()->where('public_token', $token)->exists());
+
+        return $token;
+    }
+
     public function getOrCreatePublicToken(): string
     {
         if (empty($this->public_token)) {
-            $this->forceFill(['public_token' => Str::random(24)])->save();
+            $this->forceFill(['public_token' => self::generateShortToken()])->save();
         }
 
         return (string) $this->public_token;

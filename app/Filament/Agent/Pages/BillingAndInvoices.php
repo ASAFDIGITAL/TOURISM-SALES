@@ -6,7 +6,11 @@ use App\Filament\Agent\Actions\RequestPlanUpgradeAction;
 use App\Models\Coupon;
 use App\Models\Plan;
 use App\Models\SubscriptionInvoice;
+use App\Models\SupportMessage;
+use App\Models\SupportTicket;
 use App\Services\PayPlusService;
+use App\Services\SupportTicketService;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
 
@@ -116,6 +120,30 @@ class BillingAndInvoices extends Page
     public function setCycle(string $cycle): void
     {
         $this->cycle = $cycle === 'yearly' ? 'yearly' : 'monthly';
+    }
+
+    public function requestExtraWhatsAppQuotaTicket(): void
+    {
+        $user = Auth::user();
+        $tenant = $user?->getActiveTenant();
+        if (! $user || ! $tenant) {
+            return;
+        }
+
+        app(SupportTicketService::class)->createTicket(
+            tenant: $tenant,
+            creator: $user,
+            subject: __('ui.wa_extra_quota_ticket_subject'),
+            body: __('ui.wa_extra_quota_ticket_body', ['agency' => $tenant->name]),
+            category: SupportTicket::CATEGORY_BILLING,
+            priority: SupportTicket::PRIORITY_NORMAL,
+            senderType: SupportMessage::SENDER_AGENT,
+        );
+
+        Notification::make()
+            ->success()
+            ->title(__('ui.wa_extra_quota_ticket_created'))
+            ->send();
     }
 
     protected function getViewData(): array

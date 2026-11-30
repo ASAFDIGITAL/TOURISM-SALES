@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\EvolutionWhatsAppService;
 use App\Services\InforuSmsService;
 use App\Services\WebPushService;
 use Filament\Actions\Action as PageAction;
@@ -117,12 +118,19 @@ class SendAdminNotificationAction
 
         $schema[] = Forms\Components\CheckboxList::make('channels')
             ->label(__('ui.delivery_channels'))
-            ->options([
-                'database' => __('ui.admin_notify_channel_bell'),
-                'push' => __('ui.admin_notify_channel_push'),
-                'sms' => __('ui.admin_notify_channel_sms'),
-                'email' => __('ui.admin_notify_channel_email'),
-            ])
+            ->options(function (): array {
+                $opts = [
+                    'database' => __('ui.admin_notify_channel_bell'),
+                    'push' => __('ui.admin_notify_channel_push'),
+                    'sms' => __('ui.admin_notify_channel_sms'),
+                    'email' => __('ui.admin_notify_channel_email'),
+                ];
+                if (app(EvolutionWhatsAppService::class)->isAdminConnected()) {
+                    $opts['whatsapp'] = __('ui.admin_notify_channel_whatsapp');
+                }
+
+                return $opts;
+            })
             ->default(['database', 'push'])
             ->columns(2)
             ->required();
@@ -143,13 +151,16 @@ class SendAdminNotificationAction
 
         $webPush = app(WebPushService::class);
         $smsService = app(InforuSmsService::class);
+        $evolutionService = app(EvolutionWhatsAppService::class);
 
         $bellCount = 0;
         $pushCount = 0;
         $smsCount = 0;
         $emailCount = 0;
+        $waCount = 0;
 
         $sentPhones = [];
+        $sentWaPhones = [];
         $sentEmails = [];
 
         foreach ($tenants as $tenant) {
@@ -204,6 +215,20 @@ class SendAdminNotificationAction
                     }
                 }
 
+                if (in_array('whatsapp', $channels, true) && filled($user->phone) && $evolutionService->isAdminConnected()) {
+                    $waKey = $evolutionService->normalizePhone((string) $user->phone);
+                    if (strlen($waKey) >= 8 && ! isset($sentWaPhones[$waKey])) {
+                        $sentWaPhones[$waKey] = true;
+                        try {
+                            $res = $evolutionService->sendAdminText((string) $user->phone, "*{$title}*\n\n{$body}");
+                            if (! empty($res['success'])) {
+                                $waCount++;
+                            }
+                        } catch (\Throwable) {
+                        }
+                    }
+                }
+
                 if (in_array('email', $channels, true) && filled($user->email)) {
                     $emailKey = strtolower(trim((string) $user->email));
                     if (! isset($sentEmails[$emailKey])) {
@@ -242,6 +267,20 @@ class SendAdminNotificationAction
                 }
             }
 
+            if (in_array('whatsapp', $channels, true) && filled($tenant->phone) && $evolutionService->isAdminConnected()) {
+                $waKey = $evolutionService->normalizePhone((string) $tenant->phone);
+                if (strlen($waKey) >= 8 && ! isset($sentWaPhones[$waKey])) {
+                    $sentWaPhones[$waKey] = true;
+                    try {
+                        $res = $evolutionService->sendAdminText((string) $tenant->phone, "*{$title}*\n\n{$body}");
+                        if (! empty($res['success'])) {
+                            $waCount++;
+                        }
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+
             if (in_array('email', $channels, true) && filled($tenant->email)) {
                 $emailKey = strtolower(trim((string) $tenant->email));
                 if (! isset($sentEmails[$emailKey])) {
@@ -265,14 +304,19 @@ class SendAdminNotificationAction
             }
         }
 
+        $summary = __('ui.admin_notification_sent_summary', [
+            'bell' => $bellCount,
+            'push' => $pushCount,
+            'sms' => $smsCount,
+            'email' => $emailCount,
+        ]);
+        if ($waCount > 0) {
+            $summary .= ' | WhatsApp: ' . $waCount;
+        }
+
         Notification::make()
             ->title(__('ui.admin_notification_sent_title'))
-            ->body(__('ui.admin_notification_sent_summary', [
-                'bell' => $bellCount,
-                'push' => $pushCount,
-                'sms' => $smsCount,
-                'email' => $emailCount,
-            ]))
+            ->body($summary)
             ->success()
             ->send();
     }

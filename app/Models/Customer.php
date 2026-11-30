@@ -21,10 +21,12 @@ class Customer extends Model
         'passport_expires_at',
         'address',
         'notes',
+        'whatsapp_opt_out',
     ];
 
     protected $casts = [
         'passport_expires_at' => 'date',
+        'whatsapp_opt_out' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -44,6 +46,11 @@ class Customer extends Model
     public function trips()
     {
         return $this->hasMany(Trip::class);
+    }
+
+    public function groups()
+    {
+        return $this->belongsToMany(CustomerGroup::class, 'customer_customer_group', 'customer_id', 'customer_group_id');
     }
 
     public function hasPassportExpiryRisk(?\Carbon\Carbon $departureDate = null, int $monthsRequired = 6): bool

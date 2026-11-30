@@ -44,8 +44,12 @@ class ReminderRule extends Model
      */
     public function getSelectedChannels(): array
     {
-        $allowed = $this->tenant ? $this->tenant->getAllowedChannels() : ['push', 'email', 'sms'];
-        $allowedAuto = array_values(array_intersect($allowed, ['push', 'email', 'sms']));
+        $allowed = $this->tenant ? $this->tenant->getAllowedChannels() : ['push', 'email', 'sms', 'whatsapp'];
+        $supportedAuto = ['push', 'email', 'sms'];
+        if (! $this->tenant || $this->tenant->hasWhatsAppAutomationEnabled()) {
+            $supportedAuto[] = 'whatsapp';
+        }
+        $allowedAuto = array_values(array_intersect($allowed, $supportedAuto));
 
         $raw = trim((string) $this->channel);
         if ($raw === '' || $raw === 'all') {

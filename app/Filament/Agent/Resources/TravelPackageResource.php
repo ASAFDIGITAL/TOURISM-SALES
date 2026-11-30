@@ -583,10 +583,61 @@ class TravelPackageResource extends Resource
                     ->color('primary')
                     ->url(fn (TravelPackage $record): string => TripResource::getUrl('create', ['package_id' => $record->id])),
 
+                Tables\Actions\Action::make('duplicate')
+                    ->label(__('ui.duplicate'))
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->action(function (TravelPackage $record) {
+                        $copy = self::duplicateRecord($record);
+                        if (! $copy) {
+                            return null;
+                        }
+
+                        return redirect()->to(self::getUrl('edit', ['record' => $copy]));
+                    }),
+
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->defaultSort('id', 'desc');
+    }
+
+    public static function duplicateRecord(TravelPackage $record): ?TravelPackage
+    {
+        $tenant = auth()->user()?->getActiveTenant() ?? $record->tenant;
+        if ($tenant && ! $tenant->hasMonthlyPackageQuota()) {
+            \Filament\Notifications\Notification::make()
+                ->warning()
+                ->title(__('ui.package_quota_reached_title'))
+                ->body(__('ui.package_quota_reached_body', [
+                    'used' => $tenant->getMonthlyPackageCreatedCount(),
+                    'limit' => $tenant->getMonthlyPackageLimit(),
+                ]))
+                ->send();
+
+            return null;
+        }
+
+        $source = $record->fresh() ?? $record;
+        $copy = $source->replicate([
+            'public_token',
+            'views_count',
+            'created_at',
+            'updated_at',
+        ]);
+
+        $copy->title = trim($record->title . ' ' . __('ui.copy_suffix'));
+        $copy->public_token = TravelPackage::generateShortToken();
+        $copy->views_count = 0;
+        $copy->created_by_user_id = auth()->id() ?: $record->created_by_user_id;
+        $copy->save();
+
+        \Filament\Notifications\Notification::make()
+            ->success()
+            ->title(__('ui.package_duplicated_success'))
+            ->send();
+
+        return $copy;
     }
 
     public static function getRelations(): array

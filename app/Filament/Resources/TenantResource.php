@@ -204,6 +204,29 @@ class TenantResource extends Resource
                                     'limit' => $record->getMonthlySmsLimit() ?? '∞',
                                 ])
                                 : ''),
+                        Forms\Components\Select::make('whatsapp_automation_enabled')
+                            ->label(__('ui.wa_automation_override_label'))
+                            ->options([
+                                '' => __('ui.wa_override_inherit'),
+                                '1' => __('ui.wa_override_enabled'),
+                                '0' => __('ui.wa_override_disabled'),
+                            ])
+                            ->formatStateUsing(fn ($state): string => $state === null ? '' : ((bool) $state ? '1' : '0'))
+                            ->dehydrateStateUsing(fn ($state): ?bool => $state === '' || $state === null ? null : ((string) $state === '1'))
+                            ->helperText(fn (?Tenant $record): string => $record && $record->isWhatsAppConnected()
+                                ? __('ui.wa_connected_as', ['phone' => $record->whatsapp_phone ?: '-'])
+                                : __('ui.wa_status_disconnected')),
+                        Forms\Components\TextInput::make('extra_whatsapp_campaign_quota')
+                            ->label(__('ui.extra_wa_campaign_quota_label'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->helperText(fn (?Tenant $record): string => $record
+                                ? __('ui.current_usage_helper', [
+                                    'used' => $record->getMonthlyWhatsAppCampaignSentCount(),
+                                    'limit' => $record->getMonthlyWhatsAppCampaignLimit() ?? '∞',
+                                ])
+                                : ''),
                     ])->columns(2),
             ]);
     }
@@ -261,6 +284,30 @@ class TenantResource extends Resource
                             return 'success';
                         }
                         $ratio = $record->getMonthlySmsSentCount() / $limit;
+
+                        return $ratio >= 1 ? 'danger' : ($ratio >= 0.8 ? 'warning' : 'success');
+                    }),
+                Tables\Columns\TextColumn::make('wa_quota_usage')
+                    ->label(__('ui.monthly_wa_short'))
+                    ->state(function (Tenant $record): string {
+                        if (! $record->hasWhatsAppAutomationEnabled()) {
+                            return '—';
+                        }
+                        $used = $record->getMonthlyWhatsAppCampaignSentCount();
+                        $limit = $record->getMonthlyWhatsAppCampaignLimit();
+
+                        return $limit !== null ? "{$used} / {$limit}" : "{$used} / ∞";
+                    })
+                    ->badge()
+                    ->color(function (Tenant $record): string {
+                        if (! $record->hasWhatsAppAutomationEnabled()) {
+                            return 'gray';
+                        }
+                        $limit = $record->getMonthlyWhatsAppCampaignLimit();
+                        if ($limit === null || $limit <= 0) {
+                            return 'success';
+                        }
+                        $ratio = $record->getMonthlyWhatsAppCampaignSentCount() / $limit;
 
                         return $ratio >= 1 ? 'danger' : ($ratio >= 0.8 ? 'warning' : 'success');
                     }),
@@ -422,6 +469,12 @@ class TenantResource extends Resource
                             ->minValue(0)
                             ->default(0)
                             ->helperText(__('ui.add_extra_quota_helper')),
+                        Forms\Components\TextInput::make('add_whatsapp')
+                            ->label(__('ui.add_extra_wa'))
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->helperText(__('ui.wa_addon_500_price_note')),
                         Forms\Components\Toggle::make('notify_owner')
                             ->label(__('ui.notify_agent_quota_increased'))
                             ->default(true),
@@ -429,14 +482,16 @@ class TenantResource extends Resource
                     ->action(function (Tenant $record, array $data) {
                         $addEmails = max(0, (int) ($data['add_emails'] ?? 0));
                         $addSms = max(0, (int) ($data['add_sms'] ?? 0));
+                        $addWa = max(0, (int) ($data['add_whatsapp'] ?? 0));
 
-                        if ($addEmails === 0 && $addSms === 0) {
+                        if ($addEmails === 0 && $addSms === 0 && $addWa === 0) {
                             return;
                         }
 
                         $record->update([
                             'extra_email_quota' => (int) $record->extra_email_quota + $addEmails,
                             'extra_sms_quota' => (int) $record->extra_sms_quota + $addSms,
+                            'extra_whatsapp_campaign_quota' => (int) $record->extra_whatsapp_campaign_quota + $addWa,
                         ]);
 
                         $record->refresh();

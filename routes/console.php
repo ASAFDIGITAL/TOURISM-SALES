@@ -10,6 +10,7 @@ Artisan::command('inspire', function () {
 
 // Automated structured alerts (In-app + Phone Push + Customer Email/SMS)
 Schedule::command('app:check-reminders')->everyFiveMinutes();
+Schedule::command('app:process-whatsapp-campaigns')->everyMinute()->withoutOverlapping(2);
 Schedule::command('app:run-reminder-rules')->hourly();
 Schedule::command('app:check-upcoming-trips')->dailyAt('08:30');
 Schedule::command('app:check-passport-expiries')->dailyAt('08:45');
