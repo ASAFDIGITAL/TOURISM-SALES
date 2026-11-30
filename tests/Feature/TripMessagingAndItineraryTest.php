@@ -400,4 +400,39 @@ class TripMessagingAndItineraryTest extends TestCase
             ->mountTableAction('send_message', $trip)
             ->assertSee(__('ui.request_sms_access'));
     }
+
+    public function test_trip_message_email_embeds_agency_logo_in_header(): void
+    {
+        $trip = $this->createSampleTrip('he');
+        $logoRelPath = 'logos/test-agency-logo-' . uniqid() . '.png';
+        $logoAbsPath = storage_path('app/public/' . $logoRelPath);
+        @mkdir(dirname($logoAbsPath), 0775, true);
+        // 1x1 transparent PNG
+        file_put_contents($logoAbsPath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+
+        try {
+            $trip->tenant->update(['logo_path' => $logoRelPath]);
+            $trip->refresh();
+
+            $mailable = new TripMessageMail(
+                trip: $trip,
+                subjectLine: 'סיכום נסיעה',
+                bodyText: 'שלום דוד',
+                localeCode: 'he',
+            );
+
+            $html = $mailable->render();
+            $this->assertStringContainsString('<img', $html);
+
+            // Actual mail build via array transport embeds the logo as an inline CID image
+            config()->set('mail.default', 'array');
+            Mail::mailer('array')->to('customer@example.com')->send($mailable);
+            $sentMessages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+            $this->assertNotEmpty($sentMessages);
+            $rawEmail = $sentMessages->last()->toString();
+            $this->assertStringContainsString('cid:', $rawEmail);
+        } finally {
+            @unlink($logoAbsPath);
+        }
+    }
 }

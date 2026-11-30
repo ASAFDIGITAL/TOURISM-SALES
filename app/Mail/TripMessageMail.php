@@ -46,17 +46,43 @@ class TripMessageMail extends Mailable
 
     public function content(): Content
     {
+        $tenant = $this->trip->tenant;
+
         return new Content(
             view: 'emails.trip-message',
             with: [
                 'trip' => $this->trip,
-                'tenant' => $this->trip->tenant,
+                'tenant' => $tenant,
+                'logoFilePath' => $this->resolveTenantLogoPath($tenant?->logo_path),
                 'subjectLine' => $this->subjectLine,
                 'bodyText' => $this->bodyText,
                 'localeCode' => $this->localeCode,
                 'trackingUrl' => $this->trackingUrl,
             ],
         );
+    }
+
+    private function resolveTenantLogoPath(?string $logoPath): ?string
+    {
+        if (empty($logoPath)) {
+            return null;
+        }
+
+        $candidates = [
+            storage_path('app/public/' . ltrim($logoPath, '/')),
+            storage_path('app/private/' . ltrim($logoPath, '/')),
+        ];
+
+        foreach ($candidates as $path) {
+            if (is_file($path) && is_readable($path)) {
+                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+                if (in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+                    return $path;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
