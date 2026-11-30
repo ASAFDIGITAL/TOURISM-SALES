@@ -32,12 +32,17 @@ class TripMessageService
     {
         $locale = in_array($locale, ['he', 'ar', 'en'], true) ? $locale : 'he';
 
-        return match ($template) {
+        $result = match ($template) {
             self::TEMPLATE_PAYMENT_REMINDER => $this->buildPaymentReminder($trip, $locale),
             self::TEMPLATE_PRE_TRIP_REMINDER => $this->buildPreTripReminder($trip, $locale),
             self::TEMPLATE_CUSTOM => $this->buildCustomTemplate($trip, $locale),
             default => $this->buildTripSummary($trip, $locale),
         };
+
+        return [
+            'subject' => mb_scrub($result['subject'], 'UTF-8'),
+            'body' => mb_scrub($result['body'], 'UTF-8'),
+        ];
     }
 
     public function buildWhatsAppUrl(string $phone, string $message): string
@@ -512,7 +517,9 @@ class TripMessageService
 
             $fromAp = ! empty($flight['from_airport']) ? $aviation->localizeAirport((string) $flight['from_airport'], $locale) : '';
             $toAp = ! empty($flight['to_airport']) ? $aviation->localizeAirport((string) $flight['to_airport'], $locale) : '';
-            $route = ($fromAp !== '' || $toAp !== '') ? trim("{$fromAp} ➔ {$toAp}", ' ➔') : null;
+            $route = ($fromAp !== '' && $toAp !== '')
+                ? "{$fromAp} ➔ {$toAp}"
+                : ($fromAp !== '' ? $fromAp : ($toAp !== '' ? $toAp : null));
 
             $dep = ! empty($flight['departure_time']) ? Carbon::parse($flight['departure_time'])->format('d/m/Y H:i') : '';
             $arr = ! empty($flight['arrival_time']) ? Carbon::parse($flight['arrival_time'])->format('d/m/Y H:i') : '';

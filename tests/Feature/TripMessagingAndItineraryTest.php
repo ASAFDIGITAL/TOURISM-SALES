@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Agent\Pages\SalesReports;
+use App\Filament\Agent\Resources\TripResource\Pages\EditTrip;
+use App\Filament\Agent\Resources\TripResource\Pages\ListTrips;
+use App\Filament\Agent\Widgets\MonthlyTripsWidget;
+use App\Filament\Agent\Widgets\UnpaidTripsWidget;
 use App\Mail\TripMessageMail;
 use App\Models\Customer;
 use App\Models\Payment;
@@ -231,5 +235,108 @@ class TripMessagingAndItineraryTest extends TestCase
             ->test(SalesReports::class)
             ->call('downloadCsv')
             ->assertFileDownloaded();
+    }
+
+    public function test_send_trip_message_action_switches_channel_to_email_with_valid_utf8_snapshot(): void
+    {
+        Mail::fake();
+
+        $trip = $this->createSampleTrip('he');
+        $trip->update([
+            'flights' => [
+                [
+                    'type' => 'outbound',
+                    'from_airport' => 'TLV — Tel Aviv',
+                    'to_airport' => 'VIE — Vienna',
+                    'airline' => 'Austrian Airlines',
+                    'flight_number' => 'OS858',
+                    'departure_time' => '2026-07-10 08:30:00',
+                    'arrival_time' => '2026-07-10 11:30:00',
+                ],
+                [
+                    'type' => 'return',
+                    'from_airport' => 'FCO — Rome',
+                    'to_airport' => 'TLV — Tel Aviv',
+                    'airline' => 'El Al',
+                    'flight_number' => 'LY386',
+                    'departure_time' => '2026-07-15 16:00:00',
+                    'arrival_time' => '2026-07-15 20:15:00',
+                ],
+            ],
+        ]);
+        $trip->refresh();
+
+        $service = app(TripMessageService::class);
+        foreach (['he', 'ar', 'en'] as $loc) {
+            foreach ([
+                TripMessageService::TEMPLATE_TRIP_SUMMARY,
+                TripMessageService::TEMPLATE_PRE_TRIP_REMINDER,
+                TripMessageService::TEMPLATE_PAYMENT_REMINDER,
+                TripMessageService::TEMPLATE_CUSTOM,
+            ] as $tpl) {
+                $built = $service->buildMessage($trip, $tpl, $loc);
+                $this->assertNotFalse(json_encode($built), "Invalid UTF-8 in {$tpl} ({$loc})");
+            }
+        }
+
+        $heSummary = $service->buildMessage($trip, TripMessageService::TEMPLATE_TRIP_SUMMARY, 'he');
+        $this->assertStringContainsString('אוסטריה', $heSummary['body']);
+        $this->assertStringContainsString('איטליה', $heSummary['body']);
+
+        $agent = User::factory()->create([
+            'role' => 'agent',
+            'tenant_id' => $trip->tenant_id,
+            'language' => 'he',
+        ]);
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('agent'));
+
+        // 1. Table action on ListTrips: switch channel from whatsapp -> email and send
+        Livewire::actingAs($agent)
+            ->test(ListTrips::class)
+            ->mountTableAction('send_message', $trip)
+            ->assertTableActionDataSet(['channel' => 'whatsapp'])
+            ->setTableActionData([
+                'channel' => 'email',
+                'template' => TripMessageService::TEMPLATE_PRE_TRIP_REMINDER,
+                'message_language' => 'he',
+            ])
+            ->assertTableActionDataSet(['channel' => 'email'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        Mail::assertSent(TripMessageMail::class, 1);
+
+        // 2. Header action on EditTrip: switch channel -> email and send
+        Livewire::actingAs($agent)
+            ->test(EditTrip::class, ['record' => $trip->getRouteKey()])
+            ->mountAction('send_message')
+            ->setActionData([
+                'channel' => 'email',
+                'message_language' => 'ar',
+            ])
+            ->assertActionDataSet(['channel' => 'email'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        Mail::assertSent(TripMessageMail::class, 2);
+
+        // 3. Table action on MonthlyTripsWidget & UnpaidTripsWidget
+        Livewire::actingAs($agent)
+            ->test(MonthlyTripsWidget::class)
+            ->mountTableAction('send_message', $trip)
+            ->setTableActionData(['channel' => 'email'])
+            ->assertTableActionDataSet(['channel' => 'email'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        Livewire::actingAs($agent)
+            ->test(UnpaidTripsWidget::class)
+            ->mountTableAction('send_payment_reminder', $trip)
+            ->setTableActionData(['channel' => 'email'])
+            ->assertTableActionDataSet(['channel' => 'email'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        Mail::assertSent(TripMessageMail::class, 4);
     }
 }

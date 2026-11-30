@@ -22,7 +22,7 @@ class SendTripMessageAction
             ->label($label ?? __('ui.send_message'))
             ->icon('heroicon-o-chat-bubble-left-right')
             ->color('info')
-            ->visible(fn (Trip $record): bool => count(self::allowedSendChannels($record)) > 0)
+            ->visible(fn (?Trip $record): bool => $record !== null && count(self::allowedSendChannels($record)) > 0)
             ->modalHeading(__('ui.send_message_to_customer'))
             ->modalSubmitActionLabel(__('ui.send_now'))
             ->modalWidth('2xl')
@@ -41,7 +41,7 @@ class SendTripMessageAction
             ->label(__('ui.send_message'))
             ->icon('heroicon-o-chat-bubble-left-right')
             ->color('info')
-            ->visible(fn ($livewire): bool => count(self::allowedSendChannels($livewire->record)) > 0)
+            ->visible(fn ($livewire): bool => ($livewire->record ?? null) instanceof Trip && count(self::allowedSendChannels($livewire->record)) > 0)
             ->modalHeading(__('ui.send_message_to_customer'))
             ->modalSubmitActionLabel(__('ui.send_now'))
             ->modalWidth('2xl')
@@ -90,9 +90,9 @@ class SendTripMessageAction
             'template' => $defaultTemplate,
             'message_language' => $defaultLang,
             'channel' => $defaultChannel,
-            'recipient_phone' => $trip->customer?->phone ?? '',
-            'recipient_email' => $trip->customer?->email ?? '',
-            'sender_name' => $trip->tenant?->name ?? config('mail.from.name', 'TOURISM-SALES'),
+            'recipient_phone' => mb_scrub((string) ($trip->customer?->phone ?? ''), 'UTF-8'),
+            'recipient_email' => mb_scrub((string) ($trip->customer?->email ?? ''), 'UTF-8'),
+            'sender_name' => mb_scrub((string) ($trip->tenant?->name ?? config('mail.from.name', 'TOURISM-SALES')), 'UTF-8'),
             'subject' => $built['subject'],
             'message_body' => $built['body'],
             'attach_itinerary' => $defaultTemplate === TripMessageService::TEMPLATE_TRIP_SUMMARY,
