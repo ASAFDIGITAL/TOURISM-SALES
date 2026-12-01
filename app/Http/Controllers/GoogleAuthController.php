@@ -253,6 +253,7 @@ class GoogleAuthController extends Controller
         ) {
             $tenant = Tenant::create([
                 'name' => $agencyName,
+                'owner_name' => $ownerName,
                 'email' => $email,
                 'phone' => $phone,
                 'address' => $address,

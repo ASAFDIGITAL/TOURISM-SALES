@@ -36,7 +36,11 @@ class TenantResource extends Resource
         return $form
             ->schema([
                 Forms\Components\TextInput::make('name')
-                    ->label(__('ui.name'))
+                    ->label(__('ui.agency_name_label'))
+                    ->required()
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('owner_name')
+                    ->label(__('ui.owner_name_label'))
                     ->required()
                     ->maxLength(255),
                 Forms\Components\TextInput::make('email')
@@ -46,12 +50,14 @@ class TenantResource extends Resource
                 Forms\Components\TextInput::make('phone')
                     ->label(__('ui.phone'))
                     ->tel()
+                    ->placeholder('050-0000000')
+                    ->required()
                     ->maxLength(255),
                 Forms\Components\TextInput::make('address')
                     ->label(__('ui.address'))
                     ->maxLength(255),
                 Forms\Components\TextInput::make('business_id')
-                    ->label(__('ui.business_id_label'))
+                    ->label(__('ui.business_id_optional_label'))
                     ->maxLength(60),
                 Forms\Components\Select::make('status')
                     ->label(__('ui.status'))
@@ -242,7 +248,12 @@ class TenantResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label(__('ui.name'))
+                    ->label(__('ui.agency_name'))
+                    ->description(fn (Tenant $record): ?string => $record->owner_name ?: null)
+                    ->searchable(['name', 'owner_name']),
+                Tables\Columns\TextColumn::make('phone')
+                    ->label(__('ui.phone'))
+                    ->placeholder('-')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('email')
                     ->label(__('ui.email'))

@@ -14,6 +14,7 @@ class Tenant extends Model
 
     protected $fillable = [
         'name',
+        'owner_name',
         'email',
         'phone',
         'address',

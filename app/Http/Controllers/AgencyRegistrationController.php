@@ -222,6 +222,7 @@ class AgencyRegistrationController extends Controller
         [$tenant, $user] = DB::transaction(function () use ($pending, $plan, $locale, $trialEnds, $ruleEngine) {
             $tenant = Tenant::create([
                 'name' => $pending['agency_name'],
+                'owner_name' => $pending['owner_name'],
                 'email' => $pending['email'],
                 'phone' => $pending['phone'],
                 'status' => 'active',

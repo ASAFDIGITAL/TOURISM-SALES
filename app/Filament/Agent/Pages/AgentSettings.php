@@ -68,6 +68,7 @@ class AgentSettings extends Page
         }
         $this->form->fill([
             'name' => $tenant->name,
+            'owner_name' => $tenant->owner_name ?: (Auth::user()?->isSuperAdmin() ? '' : Auth::user()?->name),
             'logo_path' => $tenant->logo_path,
             'pdf_header_theme' => $tenant->pdf_header_theme ?? 'dark',
             'currency' => $tenant->currency ?: 'ILS',
@@ -86,8 +87,12 @@ class AgentSettings extends Page
         return $form
             ->schema([
                 TextInput::make('name')
-                    ->label(__('ui.name'))
+                    ->label(__('ui.agency_name_label'))
                     ->required(),
+                TextInput::make('owner_name')
+                    ->label(__('ui.owner_name_label'))
+                    ->required()
+                    ->maxLength(255),
                 TextInput::make('phone')
                     ->label(__('ui.phone'))
                     ->tel()
@@ -222,6 +227,21 @@ class AgentSettings extends Page
         $data['enabled_currencies'] = $enabled;
 
         $tenant->update($data);
+
+        // Keep agency owner's user profile name & phone in sync when editing their own settings
+        $currentUser = Auth::user();
+        if ($currentUser && ! $currentUser->isSuperAdmin() && $currentUser->isAgencyOwner()) {
+            $userUpdates = [];
+            if (! empty($data['owner_name'])) {
+                $userUpdates['name'] = trim((string) $data['owner_name']);
+            }
+            if (! empty($data['phone'])) {
+                $userUpdates['phone'] = trim((string) $data['phone']);
+            }
+            if (! empty($userUpdates)) {
+                $currentUser->update($userUpdates);
+            }
+        }
 
         Notification::make()
             ->success()
