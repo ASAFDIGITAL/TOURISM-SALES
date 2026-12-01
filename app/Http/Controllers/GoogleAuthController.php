@@ -119,7 +119,12 @@ class GoogleAuthController extends Controller
                 }
             }
 
+            $request->session()->forget([
+                'password_hash_web',
+                User::IMPERSONATED_TENANT_SESSION_KEY,
+            ]);
             Auth::login($user, remember: true);
+            $request->session()->put('password_hash_web', $user->getAuthPassword());
             $request->session()->regenerate();
 
             if ($user->role === 'agent' && $user->tenant?->needsPaymentPaywall()) {
@@ -214,8 +219,13 @@ class GoogleAuthController extends Controller
             ->first();
 
         if ($existing) {
-            $request->session()->forget(self::PENDING_GOOGLE_KEY);
+            $request->session()->forget([
+                self::PENDING_GOOGLE_KEY,
+                'password_hash_web',
+                User::IMPERSONATED_TENANT_SESSION_KEY,
+            ]);
             Auth::login($existing, remember: true);
+            $request->session()->put('password_hash_web', $existing->getAuthPassword());
             $request->session()->regenerate();
 
             return redirect($existing->isSuperAdmin() ? '/admin' : '/agent');
@@ -309,7 +319,12 @@ class GoogleAuthController extends Controller
         } catch (\Throwable) {
         }
 
+        $request->session()->forget([
+            'password_hash_web',
+            User::IMPERSONATED_TENANT_SESSION_KEY,
+        ]);
         Auth::login($user, remember: true);
+        $request->session()->put('password_hash_web', $user->getAuthPassword());
         $request->session()->regenerate();
 
         return redirect('/agent');

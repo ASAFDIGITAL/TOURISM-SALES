@@ -155,6 +155,9 @@ class EmailOtpAndGoogleOnboardingTest extends TestCase
             ], 200),
         ]);
 
+        // Simulate stale password_hash_web from a previous user session in the same browser
+        $this->withSession(['password_hash_web' => Hash::make('old-other-user-password')]);
+
         $this->get('/auth/google?plan=pro');
         $state = session('google_oauth_state');
 
@@ -182,5 +185,11 @@ class EmailOtpAndGoogleOnboardingTest extends TestCase
         $this->assertSame('052-7654321', $user->phone);
         $this->assertNull($user->tenant->address);
         $this->assertNull($user->tenant->business_id);
+
+        // Following redirect to /agent enters the workspace directly (NOT kicked back to /agent/login!)
+        $this->get('/agent')
+            ->assertOk()
+            ->assertSee('Minimal Tours');
+        $this->assertAuthenticatedAs($user);
     }
 }

@@ -277,7 +277,12 @@ class AgencyRegistrationController extends Controller
         } catch (\Throwable) {
         }
 
-        Auth::login($user);
+        $request->session()->forget([
+            'password_hash_web',
+            User::IMPERSONATED_TENANT_SESSION_KEY,
+        ]);
+        Auth::login($user, remember: true);
+        $request->session()->put('password_hash_web', $user->getAuthPassword());
         $request->session()->regenerate();
 
         return redirect('/agent');

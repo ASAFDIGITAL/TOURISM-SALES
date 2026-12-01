@@ -203,7 +203,9 @@ class Login extends BaseLogin
             ]);
         }
 
+        session()->forget(['password_hash_web', User::IMPERSONATED_TENANT_SESSION_KEY]);
         Filament::auth()->login($user, remember: true);
+        session()->put('password_hash_web', $user->getAuthPassword());
         session()->regenerate();
 
         return app(LoginResponse::class);
@@ -375,7 +377,9 @@ class Login extends BaseLogin
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
+        session()->forget(['password_hash_web', User::IMPERSONATED_TENANT_SESSION_KEY]);
         Filament::auth()->login($user, remember: (bool) ($challenge['remember'] ?? false));
+        session()->put('password_hash_web', $user->getAuthPassword());
         session()->regenerate();
 
         $this->emailOtpSent = false;
