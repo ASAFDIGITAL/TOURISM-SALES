@@ -29,6 +29,8 @@ class LandingController extends Controller
             $meta = ExchangeRateService::getCurrencyMeta($code, $locale);
             $rateToIls = $fx->getRate($code, 'ILS');
             $decimals = $rateToIls < 0.2 ? 4 : 2;
+            $sparkSeries = $fx->getHistoricalSeries($code, 'ILS', 7);
+            $sparkTrend = $sparkSeries['change_pct'] > 0.05 ? 'up' : ($sparkSeries['change_pct'] < -0.05 ? 'down' : 'flat');
 
             $featuredCurrencies[] = [
                 'code' => $code,
@@ -39,6 +41,9 @@ class LandingController extends Controller
                 'rate_to_ils' => $rateToIls,
                 'rate_formatted' => '₪' . number_format($rateToIls, $decimals),
                 'pair_label' => "1 {$code} = ₪" . number_format($rateToIls, $decimals),
+                'change_pct' => $sparkSeries['change_pct'],
+                'trend' => $sparkTrend,
+                'spark_path' => ExchangeRateService::buildSparklinePath($sparkSeries['points']),
             ];
         }
 
@@ -88,6 +93,7 @@ class LandingController extends Controller
             'featuredCurrencies' => $featuredCurrencies,
             'extraCurrencies' => $extraCurrencies,
             'allCurrencies' => $allCurrencies,
+            'fxHistoryRows' => $fx->getClientHistoryTable(90),
         ]);
     }
 }

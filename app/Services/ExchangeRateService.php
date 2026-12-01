@@ -288,6 +288,56 @@ class ExchangeRateService
     }
 
     /**
+     * Return compact EUR-based daily historical rows (up to $days) for instant client-side charting
+     * across any currency pair and range (7D / 30D / 90D) with zero extra HTTP requests.
+     *
+     * @return array<int, array{date: string, label: string, rates: array<string, float>}>
+     */
+    public function getClientHistoryTable(int $days = 90): array
+    {
+        $historyTable = $this->getMasterHistory($days);
+        $rows = [];
+
+        foreach ($historyTable as $date => $eurRates) {
+            $rows[] = [
+                'date' => $date,
+                'label' => date('d/m', strtotime($date)),
+                'rates' => $eurRates,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Build a compact SVG path (viewBox 0 0 72 24) for currency ticker sparklines.
+     *
+     * @param  array<int, array{date: string, label: string, rate: float}>  $points
+     */
+    public static function buildSparklinePath(array $points): string
+    {
+        $count = count($points);
+        if ($count < 2) {
+            return 'M 2 12 L 70 12';
+        }
+
+        $rates = array_column($points, 'rate');
+        $min = min($rates);
+        $max = max($rates);
+        $span = max(0.000001, $max - $min);
+        $isFlat = ($max - $min) < ($max * 0.0001);
+
+        $coords = [];
+        foreach ($points as $i => $pt) {
+            $x = round(2 + ($i / ($count - 1)) * 68, 2);
+            $y = $isFlat ? 12.0 : round(21 - (($pt['rate'] - $min) / $span) * 18, 2);
+            $coords[] = ($i === 0 ? 'M ' : 'L ') . "{$x} {$y}";
+        }
+
+        return implode(' ', $coords);
+    }
+
+    /**
      * Resolve 1 EUR = ? $code for a given historical date, using USD peg/cross-ratio for non-ECB currencies.
      *
      * @param  array<string, float>  $eurRates
