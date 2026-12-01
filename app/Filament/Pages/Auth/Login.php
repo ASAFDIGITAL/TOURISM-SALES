@@ -4,7 +4,9 @@ namespace App\Filament\Pages\Auth;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\EmailOtpService;
 use App\Services\InforuSmsService;
+use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Facades\Filament;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse;
 use Filament\Models\Contracts\FilamentUser;
@@ -12,6 +14,7 @@ use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Login extends BaseLogin
@@ -21,6 +24,16 @@ class Login extends BaseLogin
     protected static string $view = 'filament.pages.auth.login';
 
     public string $loginMethod = 'email';
+
+    public bool $emailOtpSent = false;
+
+    public string $emailOtpCode = '';
+
+    public string $emailChallengeId = '';
+
+    public string $maskedEmail = '';
+
+    public string $emailOtpResentNotice = '';
 
     public string $phone = '';
 
@@ -37,6 +50,20 @@ class Login extends BaseLogin
         }
 
         $this->loginMethod = $method;
+        $this->resetValidation();
+    }
+
+    public function resetEmailOtp(): void
+    {
+        if ($this->emailChallengeId !== '') {
+            Cache::forget($this->emailChallengeCacheKey($this->emailChallengeId));
+        }
+
+        $this->emailOtpSent = false;
+        $this->emailOtpCode = '';
+        $this->emailChallengeId = '';
+        $this->maskedEmail = '';
+        $this->emailOtpResentNotice = '';
         $this->resetValidation();
     }
 
@@ -185,19 +212,182 @@ class Login extends BaseLogin
     public function authenticate(): ?LoginResponse
     {
         try {
-            return parent::authenticate();
-        } catch (ValidationException $e) {
-            $data = $this->form->getState();
-            $user = User::where('email', $data['email'])->first();
+            $this->rateLimit(5);
+        } catch (TooManyRequestsException $exception) {
+            $this->getRateLimitedNotification($exception)?->send();
 
-            if ($user && $user->role === 'agent' && $user->tenant && $user->tenant->status !== 'active') {
-                throw ValidationException::withMessages([
-                    'data.email' => __('ui.suspended_message'),
-                ]);
+            return null;
+        }
+
+        $data = $this->form->getState();
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+        $password = (string) ($data['password'] ?? '');
+
+        /** @var User|null $user */
+        $user = User::with('tenant')
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        if (! $user || ! Hash::check($password, (string) $user->password)) {
+            $this->throwFailureValidationException();
+        }
+
+        if ($user->role === 'agent' && $user->tenant && $user->tenant->status !== 'active') {
+            throw ValidationException::withMessages([
+                'data.email' => __('ui.suspended_message'),
+            ]);
+        }
+
+        if (
+            ($user instanceof FilamentUser) &&
+            (! $user->canAccessPanel(Filament::getCurrentPanel()))
+        ) {
+            $this->throwFailureValidationException();
+        }
+
+        $otpService = app(EmailOtpService::class);
+        $sent = $otpService->send($user->email, EmailOtpService::PURPOSE_LOGIN);
+
+        if (! ($sent['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'data.email' => $sent['error'] ?? __('ui.email_otp_send_failed'),
+            ]);
+        }
+
+        if ($this->emailChallengeId !== '') {
+            Cache::forget($this->emailChallengeCacheKey($this->emailChallengeId));
+        }
+
+        $challengeId = Str::random(40);
+        Cache::put($this->emailChallengeCacheKey($challengeId), [
+            'user_id' => $user->id,
+            'email' => strtolower($user->email),
+            'remember' => (bool) ($data['remember'] ?? false),
+            'panel_id' => Filament::getCurrentPanel()->getId(),
+        ], now()->addMinutes(EmailOtpService::EXPIRY_MINUTES));
+
+        $this->emailChallengeId = $challengeId;
+        $this->maskedEmail = (string) ($sent['masked_email'] ?? $otpService->maskEmail($user->email));
+        $this->emailOtpSent = true;
+        $this->emailOtpCode = '';
+        $this->emailOtpResentNotice = '';
+
+        return null;
+    }
+
+    public function resendEmailOtp(): void
+    {
+        $this->resetValidation();
+        $this->emailOtpResentNotice = '';
+
+        $challenge = $this->emailChallengeId !== ''
+            ? Cache::get($this->emailChallengeCacheKey($this->emailChallengeId))
+            : null;
+
+        if (! is_array($challenge) || empty($challenge['email'])) {
+            $this->resetEmailOtp();
+            throw ValidationException::withMessages([
+                'data.email' => __('ui.otp_expired'),
+            ]);
+        }
+
+        $sent = app(EmailOtpService::class)->send($challenge['email'], EmailOtpService::PURPOSE_LOGIN);
+
+        if (! ($sent['success'] ?? false)) {
+            throw ValidationException::withMessages([
+                'emailOtpCode' => $sent['error'] ?? __('ui.email_otp_send_failed'),
+            ]);
+        }
+
+        // Refresh challenge TTL alongside the new code
+        Cache::put(
+            $this->emailChallengeCacheKey($this->emailChallengeId),
+            $challenge,
+            now()->addMinutes(EmailOtpService::EXPIRY_MINUTES),
+        );
+
+        $this->emailOtpResentNotice = __('ui.email_otp_resend_success');
+    }
+
+    public function verifyEmailOtp(): ?LoginResponse
+    {
+        $this->resetValidation();
+        $this->emailOtpResentNotice = '';
+
+        $cacheKey = $this->emailChallengeId !== '' ? $this->emailChallengeCacheKey($this->emailChallengeId) : '';
+        $challenge = $cacheKey !== '' ? Cache::get($cacheKey) : null;
+
+        if (
+            ! is_array($challenge)
+            || empty($challenge['user_id'])
+            || empty($challenge['email'])
+            || ($challenge['panel_id'] ?? null) !== Filament::getCurrentPanel()->getId()
+        ) {
+            $this->resetEmailOtp();
+            throw ValidationException::withMessages([
+                'data.email' => __('ui.otp_expired'),
+            ]);
+        }
+
+        $check = app(EmailOtpService::class)->verify(
+            $challenge['email'],
+            EmailOtpService::PURPOSE_LOGIN,
+            $this->emailOtpCode,
+        );
+
+        if (! ($check['valid'] ?? false)) {
+            if (! empty($check['expired'])) {
+                Cache::forget($cacheKey);
+                $this->emailOtpSent = false;
+                $this->emailChallengeId = '';
             }
 
-            throw $e;
+            throw ValidationException::withMessages([
+                'emailOtpCode' => $check['error'] ?? __('ui.otp_invalid'),
+            ]);
         }
+
+        Cache::forget($cacheKey);
+
+        /** @var User|null $user */
+        $user = User::with('tenant')->find($challenge['user_id']);
+        if (! $user) {
+            $this->resetEmailOtp();
+            $this->throwFailureValidationException();
+        }
+
+        if ($user->role === 'agent' && $user->tenant && $user->tenant->status !== 'active') {
+            $this->resetEmailOtp();
+            throw ValidationException::withMessages([
+                'data.email' => __('ui.suspended_message'),
+            ]);
+        }
+
+        if (
+            ($user instanceof FilamentUser) &&
+            (! $user->canAccessPanel(Filament::getCurrentPanel()))
+        ) {
+            $this->resetEmailOtp();
+            $this->throwFailureValidationException();
+        }
+
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        Filament::auth()->login($user, remember: (bool) ($challenge['remember'] ?? false));
+        session()->regenerate();
+
+        $this->emailOtpSent = false;
+        $this->emailChallengeId = '';
+        $this->emailOtpCode = '';
+
+        return app(LoginResponse::class);
+    }
+
+    private function emailChallengeCacheKey(string $challengeId): string
+    {
+        return 'email-login-challenge:' . $challengeId;
     }
 
     /**

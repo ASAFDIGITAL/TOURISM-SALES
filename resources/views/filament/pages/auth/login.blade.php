@@ -181,18 +181,68 @@
     </div>
 
     @if ($loginMethod === 'email')
-        {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
+        @if (!$emailOtpSent)
+            {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
 
-        <x-filament-panels::form id="form" wire:submit="authenticate">
-            {{ $this->form }}
+            <x-filament-panels::form id="form" wire:submit="authenticate">
+                {{ $this->form }}
 
-            <x-filament-panels::form.actions
-                :actions="$this->getCachedFormActions()"
-                :full-width="$this->hasFullWidthFormActions()"
-            />
-        </x-filament-panels::form>
+                <x-filament-panels::form.actions
+                    :actions="$this->getCachedFormActions()"
+                    :full-width="$this->hasFullWidthFormActions()"
+                />
+            </x-filament-panels::form>
 
-        {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, scopes: $this->getRenderHookScopes()) }}
+            {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, scopes: $this->getRenderHookScopes()) }}
+        @else
+            <div class="ts-phone-info">
+                {{ __('ui.email_otp_sent_to', ['email' => $maskedEmail]) }}
+            </div>
+
+            @if ($emailOtpResentNotice !== '')
+                <div style="background-color:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; border-radius:0.5rem; padding:0.6rem 0.85rem; font-size:0.83rem; font-weight:600; margin-bottom:1rem;">
+                    ✓ {{ $emailOtpResentNotice }}
+                </div>
+            @endif
+
+            <form wire:submit="verifyEmailOtp">
+                <div class="ts-phone-field">
+                    <label for="login-email-otp" class="ts-phone-label">
+                        {{ __('ui.email_otp_code_label') }}
+                    </label>
+                    <input
+                        id="login-email-otp"
+                        type="text"
+                        dir="ltr"
+                        inputmode="numeric"
+                        maxlength="6"
+                        wire:model="emailOtpCode"
+                        placeholder="000000"
+                        autocomplete="one-time-code"
+                        required
+                        autofocus
+                        class="ts-phone-input ts-otp-input"
+                    />
+                    @error('emailOtpCode')
+                        <div class="ts-phone-error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <button type="submit" wire:loading.attr="disabled" class="ts-primary-btn">
+                    <span wire:loading.remove wire:target="verifyEmailOtp">{{ __('ui.email_otp_verify_login_btn') }}</span>
+                    <span wire:loading wire:target="verifyEmailOtp">...</span>
+                </button>
+
+                <div class="ts-secondary-links">
+                    <button type="button" wire:click="resendEmailOtp" class="ts-link-btn">
+                        {{ __('ui.resend_otp') }}
+                    </button>
+                    <button type="button" wire:click="resetEmailOtp" class="ts-link-btn">
+                        {{ __('ui.email_otp_back_to_login') }}
+                    </button>
+                </div>
+            </form>
+        @endif
     @else
         @if (!$otpSent)
             <form wire:submit="sendOtp">

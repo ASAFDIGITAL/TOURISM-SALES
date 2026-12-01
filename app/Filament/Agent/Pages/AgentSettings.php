@@ -73,6 +73,8 @@ class AgentSettings extends Page
             'currency' => $tenant->currency ?: 'ILS',
             'enabled_currencies' => $tenant->getEnabledCurrencyCodes(),
             'language' => $tenant->language ?: 'he',
+            'address' => $tenant->address,
+            'business_id' => $tenant->business_id,
             'receipt_prefix' => $tenant->receipt_prefix,
             'receipt_next_number' => $tenant->receipt_next_number,
         ]);
@@ -85,6 +87,16 @@ class AgentSettings extends Page
                 TextInput::make('name')
                     ->label(__('ui.name'))
                     ->required(),
+                TextInput::make('address')
+                    ->label(__('ui.address'))
+                    ->placeholder(__('ui.address_placeholder'))
+                    ->maxLength(255)
+                    ->nullable(),
+                TextInput::make('business_id')
+                    ->label(__('ui.business_id_optional_label'))
+                    ->placeholder(__('ui.business_id_placeholder'))
+                    ->maxLength(60)
+                    ->nullable(),
                 TextInput::make('receipt_prefix')
                     ->label(__('ui.receipt_prefix') ?? 'קידומת קבלה')
                     ->placeholder(__('ui.receipt_prefix_placeholder') ?? 'למשל: INV (השאר ריק למספרים בלבד)')

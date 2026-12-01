@@ -22,11 +22,22 @@ Route::middleware([SetLocaleMiddleware::class])->group(function () {
     Route::post('/register', [AgencyRegistrationController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('register.store');
+    Route::get('/register/verify', [AgencyRegistrationController::class, 'showVerify'])->name('register.verify.show');
+    Route::post('/register/verify', [AgencyRegistrationController::class, 'verify'])
+        ->middleware('throttle:15,1')
+        ->name('register.verify.store');
+    Route::post('/register/verify/resend', [AgencyRegistrationController::class, 'resendCode'])
+        ->middleware('throttle:6,1')
+        ->name('register.verify.resend');
     Route::get('/privacy-policy', [LegalPageController::class, 'privacy'])->name('legal.privacy');
     Route::get('/accessibility', [LegalPageController::class, 'accessibility'])->name('legal.accessibility');
     Route::get('/terms', [LegalPageController::class, 'terms'])->name('legal.terms');
     Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
     Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+    Route::get('/auth/google/complete', [GoogleAuthController::class, 'showComplete'])->name('auth.google.complete.show');
+    Route::post('/auth/google/complete', [GoogleAuthController::class, 'storeComplete'])
+        ->middleware('throttle:10,1')
+        ->name('auth.google.complete.store');
 });
 
 // Convenient fallback redirect for legacy /login bookmarks

@@ -35,6 +35,7 @@ class AdminAlertEmailsTest extends TestCase
         $pro = Plan::where('slug', 'pro')->firstOrFail();
         $admin = $this->createSuperAdmin();
 
+        $capturedCode = null;
         $response = $this->post('/register', [
             'agency_name' => 'Golden Horizon Tours',
             'owner_name' => 'Yossi Cohen',
@@ -46,7 +47,17 @@ class AdminAlertEmailsTest extends TestCase
             'currency' => 'ILS',
         ]);
 
-        $response->assertRedirect('/agent');
+        $response->assertRedirect(route('register.verify.show'));
+
+        Mail::assertSent(\App\Mail\EmailVerificationCodeMail::class, function ($mail) use (&$capturedCode): bool {
+            $capturedCode = $mail->code;
+
+            return $mail->hasTo('yossi@goldenhorizon.test');
+        });
+        $this->assertNotNull($capturedCode);
+
+        $this->post(route('register.verify.store'), ['code' => $capturedCode])
+            ->assertRedirect('/agent');
 
         Mail::assertSent(AdminAlertMail::class, function (AdminAlertMail $mail) use ($admin): bool {
             $html = $mail->render();

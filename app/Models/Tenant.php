@@ -16,6 +16,8 @@ class Tenant extends Model
         'name',
         'email',
         'phone',
+        'address',
+        'business_id',
         'status',
         'subscription_type',
         'plan_id',

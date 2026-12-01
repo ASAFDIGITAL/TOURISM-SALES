@@ -187,6 +187,10 @@
 
                 <form method="POST" action="{{ route('register.store') }}">
                     @csrf
+                    <div style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;" aria-hidden="true">
+                        <label for="website_url">Website</label>
+                        <input id="website_url" type="text" name="website_url" value="" tabindex="-1" autocomplete="off">
+                    </div>
 
                     <label style="display:block; font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:7px;">
                         {{ __('ui.select_your_plan') }}

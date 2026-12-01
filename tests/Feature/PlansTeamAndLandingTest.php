@@ -60,6 +60,9 @@ class PlansTeamAndLandingTest extends TestCase
             ->assertOk()
             ->assertSee('פרו (Pro)');
 
+        \Illuminate\Support\Facades\Mail::fake();
+        $capturedCode = null;
+
         $response = $this->post('/register', [
             'agency_name' => 'נווה מדבר תיירות',
             'owner_name' => 'יוסי כהן',
@@ -71,7 +74,20 @@ class PlansTeamAndLandingTest extends TestCase
             'currency' => 'ILS',
         ]);
 
-        $response->assertRedirect('/agent');
+        $response->assertRedirect(route('register.verify.show'));
+
+        // Account is NOT created before email verification code is confirmed
+        $this->assertNull(Tenant::where('name', 'נווה מדבר תיירות')->first());
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\EmailVerificationCodeMail::class, function ($mail) use (&$capturedCode): bool {
+            $capturedCode = $mail->code;
+
+            return $mail->hasTo('yossi@desert.test') && $mail->purpose === 'register';
+        });
+        $this->assertNotNull($capturedCode);
+
+        $this->post(route('register.verify.store'), ['code' => $capturedCode])
+            ->assertRedirect('/agent');
 
         $tenant = Tenant::where('name', 'נווה מדבר תיירות')->first();
         $this->assertNotNull($tenant);

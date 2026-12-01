@@ -196,15 +196,34 @@ class PayPlusAndGoogleAuthTest extends TestCase
         $state = session('google_oauth_state');
         $this->assertNotEmpty($state);
 
-        // Callback creates trial tenant + owner + logs in
+        // Callback sends new Google user to profile completion screen (account not created yet)
         $this->get('/auth/google/callback?state=' . $state . '&code=test-code')
-            ->assertRedirect('/agent');
+            ->assertRedirect(route('auth.google.complete.show'));
+
+        $this->assertNull(User::where('email', 'dana.google@agency.test')->first());
+
+        $this->get(route('auth.google.complete.show'))
+            ->assertOk()
+            ->assertSee('dana.google@agency.test');
+
+        $this->post(route('auth.google.complete.store'), [
+            'owner_name' => 'Dana Google',
+            'agency_name' => 'Dana Travel Agency',
+            'phone' => '050-1234567',
+            'address' => 'תל אביב, הרצל 10',
+            'business_id' => '515009988',
+            'currency' => 'ILS',
+        ])->assertRedirect('/agent');
 
         $user = User::where('email', 'dana.google@agency.test')->first();
         $this->assertNotNull($user);
         $this->assertSame('google-sub-12345', $user->google_id);
+        $this->assertSame('050-1234567', $user->phone);
         $this->assertTrue($user->isAgencyOwner());
         $this->assertTrue($user->tenant->is_trial);
+        $this->assertSame('Dana Travel Agency', $user->tenant->name);
+        $this->assertSame('תל אביב, הרצל 10', $user->tenant->address);
+        $this->assertSame('515009988', $user->tenant->business_id);
         $this->assertSame('business', $user->tenant->plan->slug);
         $this->assertSame(1, $admin->notifications()->count());
 

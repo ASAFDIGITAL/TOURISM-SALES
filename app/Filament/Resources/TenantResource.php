@@ -47,6 +47,12 @@ class TenantResource extends Resource
                     ->label(__('ui.phone'))
                     ->tel()
                     ->maxLength(255),
+                Forms\Components\TextInput::make('address')
+                    ->label(__('ui.address'))
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('business_id')
+                    ->label(__('ui.business_id_label'))
+                    ->maxLength(60),
                 Forms\Components\Select::make('status')
                     ->label(__('ui.status'))
                     ->options([
