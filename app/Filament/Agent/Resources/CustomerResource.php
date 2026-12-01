@@ -69,6 +69,8 @@ class CustomerResource extends Resource
                 Forms\Components\TextInput::make('phone')
                     ->label(__('ui.phone'))
                     ->tel()
+                    ->placeholder('050-0000000')
+                    ->required()
                     ->maxLength(255),
                 Forms\Components\TextInput::make('email')
                     ->label(__('ui.email'))

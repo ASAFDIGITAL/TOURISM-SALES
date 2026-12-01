@@ -62,7 +62,13 @@ class ReceiptResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('trip.customer.name')
                     ->label(__('ui.customer'))
-                    ->searchable()
+                    ->description(fn ($record): ?string => $record->trip?->customer?->phone ?: null)
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('trip.customer', function (Builder $q) use ($search): void {
+                            $q->where('name', 'like', "%{$search}%")
+                                ->orWhere('phone', 'like', "%{$search}%");
+                        });
+                    })
                     ->sortable(),
                 Tables\Columns\TextColumn::make('trip.title')
                     ->label(__('ui.trip'))

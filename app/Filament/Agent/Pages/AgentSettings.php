@@ -73,6 +73,7 @@ class AgentSettings extends Page
             'currency' => $tenant->currency ?: 'ILS',
             'enabled_currencies' => $tenant->getEnabledCurrencyCodes(),
             'language' => $tenant->language ?: 'he',
+            'phone' => $tenant->phone,
             'address' => $tenant->address,
             'business_id' => $tenant->business_id,
             'receipt_prefix' => $tenant->receipt_prefix,
@@ -87,6 +88,12 @@ class AgentSettings extends Page
                 TextInput::make('name')
                     ->label(__('ui.name'))
                     ->required(),
+                TextInput::make('phone')
+                    ->label(__('ui.phone'))
+                    ->tel()
+                    ->placeholder('050-0000000')
+                    ->required()
+                    ->maxLength(255),
                 TextInput::make('address')
                     ->label(__('ui.address'))
                     ->placeholder(__('ui.address_placeholder'))
