@@ -184,6 +184,22 @@ class ExchangeRateService
     }
 
     /**
+     * Currencies published directly by the European Central Bank (Frankfurter time-series API).
+     *
+     * @var array<int, string>
+     */
+    public const ECB_HISTORY_CURRENCIES = [
+        'ILS', 'USD', 'EUR', 'GBP', 'TRY', 'CHF', 'CAD', 'AUD', 'THB', 'JPY', 'PLN', 'CZK', 'HUF', 'RON',
+    ];
+
+    /**
+     * In-memory per-request cache of historical EUR-based rates per range (0ms inside loops).
+     *
+     * @var array<int, array<string, array<string, float>>>
+     */
+    private static array $historyMasterMemory = [];
+
+    /**
      * Force-refresh cached exchange rates from live API.
      *
      * @return array<string, float>
@@ -191,9 +207,237 @@ class ExchangeRateService
     public function refreshRates(string $base = 'ILS'): array
     {
         self::$masterRatesMemory = null;
+        self::$historyMasterMemory = [];
         Cache::forget('fx_rates_master_v2_ILS');
+        foreach ([7, 30, 90] as $days) {
+            Cache::forget("fx_history_master_v1_{$days}d");
+        }
 
         return $this->getRates($base);
+    }
+
+    /**
+     * Get historical exchange rate points for a currency pair over $days (7, 30, or 90),
+     * computed from a single cached ECB/Frankfurter time-series table with zero extra HTTP calls per pair.
+     *
+     * @return array{
+     *   points: array<int, array{date: string, label: string, rate: float}>,
+     *   current: float,
+     *   min: float,
+     *   max: float,
+     *   avg: float,
+     *   change: float,
+     *   change_pct: float,
+     *   is_live_history: bool
+     * }
+     */
+    public function getHistoricalSeries(string $from, string $to, int $days = 30): array
+    {
+        $fromCode = strtoupper(trim($from));
+        $toCode = strtoupper(trim($to));
+        $days = in_array($days, [7, 30, 90], true) ? $days : 30;
+        $liveRate = $this->getRate($fromCode, $toCode);
+
+        if ($fromCode === $toCode || $fromCode === '' || $toCode === '') {
+            return $this->buildFlatSeries($liveRate, $days);
+        }
+
+        $historyTable = $this->getMasterHistory($days);
+        $isLiveHistory = ! empty($historyTable);
+        $points = [];
+
+        if ($isLiveHistory) {
+            $liveMaster = $this->getMasterRates();
+            $liveUsdPerIls = (float) ($liveMaster['USD'] ?? 0.0);
+
+            foreach ($historyTable as $date => $eurRates) {
+                $fromPerEur = $this->resolveRatePerEur($fromCode, $eurRates, $liveMaster, $liveUsdPerIls);
+                $toPerEur = $this->resolveRatePerEur($toCode, $eurRates, $liveMaster, $liveUsdPerIls);
+
+                if ($fromPerEur > 0 && $toPerEur > 0) {
+                    $rate = round($toPerEur / $fromPerEur, 6);
+                    $points[] = [
+                        'date' => $date,
+                        'label' => date('d/m', strtotime($date)),
+                        'rate' => $rate,
+                    ];
+                }
+            }
+
+            // Ensure the series terminates at today's live rate (handles weekends/holidays when ECB doesn't publish)
+            $today = now()->toDateString();
+            if (! empty($points)) {
+                $lastIdx = count($points) - 1;
+                if ($points[$lastIdx]['date'] !== $today) {
+                    $points[] = [
+                        'date' => $today,
+                        'label' => now()->format('d/m'),
+                        'rate' => round($liveRate, 6),
+                    ];
+                } else {
+                    $points[$lastIdx]['rate'] = round($liveRate, 6);
+                }
+            }
+        }
+
+        if (count($points) < 2) {
+            return $this->buildFlatSeries($liveRate, $days);
+        }
+
+        return $this->summarizeSeries($points, $liveRate, $isLiveHistory);
+    }
+
+    /**
+     * Resolve 1 EUR = ? $code for a given historical date, using USD peg/cross-ratio for non-ECB currencies.
+     *
+     * @param  array<string, float>  $eurRates
+     * @param  array<string, float>  $liveMaster
+     */
+    protected function resolveRatePerEur(string $code, array $eurRates, array $liveMaster, float $liveUsdPerIls): float
+    {
+        if ($code === 'EUR') {
+            return 1.0;
+        }
+
+        if (isset($eurRates[$code]) && $eurRates[$code] > 0) {
+            return (float) $eurRates[$code];
+        }
+
+        // Cross-derive non-ECB currencies (AED, SAR, JOD, QAR, EGP, MAD) through USD
+        $usdPerEur = (float) ($eurRates['USD'] ?? 0.0);
+        $codePerIls = (float) ($liveMaster[$code] ?? 0.0);
+        if ($usdPerEur > 0 && $liveUsdPerIls > 0 && $codePerIls > 0) {
+            return $usdPerEur * ($codePerIls / $liveUsdPerIls);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Load cached EUR-based historical time-series from Frankfurter (ECB) once per 6 hours.
+     *
+     * @return array<string, array<string, float>>
+     */
+    protected function getMasterHistory(int $days): array
+    {
+        if (! app()->runningUnitTests() && array_key_exists($days, self::$historyMasterMemory)) {
+            return self::$historyMasterMemory[$days];
+        }
+
+        $cacheKey = "fx_history_master_v1_{$days}d";
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            if (! app()->runningUnitTests()) {
+                self::$historyMasterMemory[$days] = $cached;
+            }
+
+            return $cached;
+        }
+
+        $fetched = $this->fetchFrankfurterHistory($days);
+        // Cache live history for 6 hours, empty fallback for 15 minutes so offline/timeout never stalls requests
+        Cache::put($cacheKey, $fetched, now()->addMinutes(! empty($fetched) ? 360 : 15));
+
+        if (! app()->runningUnitTests()) {
+            self::$historyMasterMemory[$days] = $fetched;
+        }
+
+        return $fetched;
+    }
+
+    /**
+     * @return array<string, array<string, float>>
+     */
+    protected function fetchFrankfurterHistory(int $days): array
+    {
+        $start = now()->subDays($days + 2)->toDateString();
+        $end = now()->toDateString();
+        $targets = implode(',', array_values(array_diff(self::ECB_HISTORY_CURRENCIES, ['EUR'])));
+
+        $connectTimeout = app()->runningUnitTests() ? 1 : 1.5;
+        $requestTimeout = app()->runningUnitTests() ? 1 : 3.0;
+
+        try {
+            $response = Http::connectTimeout($connectTimeout)
+                ->timeout($requestTimeout)
+                ->acceptJson()
+                ->get("https://api.frankfurter.app/{$start}..{$end}", [
+                    'from' => 'EUR',
+                    'to' => $targets,
+                ]);
+
+            $rawRates = $response->successful() ? $response->json('rates') : null;
+            if (! is_array($rawRates) || count($rawRates) < 2) {
+                return [];
+            }
+
+            ksort($rawRates);
+            $normalized = [];
+            foreach ($rawRates as $date => $dayRates) {
+                if (! is_array($dayRates)) {
+                    continue;
+                }
+                $clean = ['EUR' => 1.0];
+                foreach ($dayRates as $code => $val) {
+                    if (is_numeric($val) && (float) $val > 0) {
+                        $clean[strtoupper((string) $code)] = (float) $val;
+                    }
+                }
+                if (count($clean) > 1) {
+                    $normalized[(string) $date] = $clean;
+                }
+            }
+
+            return $normalized;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @return array{points: array<int, array{date: string, label: string, rate: float}>, current: float, min: float, max: float, avg: float, change: float, change_pct: float, is_live_history: bool}
+     */
+    protected function buildFlatSeries(float $rate, int $days): array
+    {
+        $steps = min(max(6, (int) round($days / 5)), 12);
+        $points = [];
+        for ($i = $steps - 1; $i >= 0; $i--) {
+            $d = now()->subDays((int) round(($i / max(1, $steps - 1)) * $days));
+            $points[] = [
+                'date' => $d->toDateString(),
+                'label' => $d->format('d/m'),
+                'rate' => round($rate, 6),
+            ];
+        }
+
+        return $this->summarizeSeries($points, $rate, false);
+    }
+
+    /**
+     * @param  array<int, array{date: string, label: string, rate: float}>  $points
+     * @return array{points: array<int, array{date: string, label: string, rate: float}>, current: float, min: float, max: float, avg: float, change: float, change_pct: float, is_live_history: bool}
+     */
+    protected function summarizeSeries(array $points, float $liveRate, bool $isLiveHistory): array
+    {
+        $values = array_column($points, 'rate');
+        $first = (float) ($values[0] ?? $liveRate);
+        $last = (float) ($values[count($values) - 1] ?? $liveRate);
+        $min = min($values);
+        $max = max($values);
+        $avg = array_sum($values) / max(1, count($values));
+        $change = $last - $first;
+        $changePct = $first > 0 ? ($change / $first) * 100 : 0.0;
+
+        return [
+            'points' => $points,
+            'current' => round($last, 6),
+            'min' => round($min, 6),
+            'max' => round($max, 6),
+            'avg' => round($avg, 6),
+            'change' => round($change, 6),
+            'change_pct' => round($changePct, 2),
+            'is_live_history' => $isLiveHistory,
+        ];
     }
 
     /**

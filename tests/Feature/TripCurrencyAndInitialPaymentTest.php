@@ -367,4 +367,81 @@ class TripCurrencyAndInitialPaymentTest extends TestCase
         Livewire::test(\App\Filament\Agent\Resources\TripResource\Pages\EditTrip::class, ['record' => $trip->getRouteKey()])
             ->assertFormFieldIsHidden('initial_payment_amount');
     }
+
+    public function test_exchange_rate_widget_renders_interactive_calculator_and_historical_charts(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        \Illuminate\Support\Facades\Http::fake([
+            'open.er-api.com/v6/latest/ILS' => \Illuminate\Support\Facades\Http::response([
+                'result' => 'success',
+                'rates' => [
+                    'ILS' => 1.0,
+                    'EUR' => 0.25, // 1 EUR = 4.00 ILS
+                    'USD' => 0.27, // 1 USD ≈ 3.7037 ILS
+                    'AED' => 0.991575, // pegged ~3.6725 per USD
+                ],
+            ], 200),
+            'api.frankfurter.app/*' => \Illuminate\Support\Facades\Http::response([
+                'amount' => 1.0,
+                'base' => 'EUR',
+                'rates' => [
+                    now()->subDays(10)->toDateString() => ['ILS' => 3.80, 'USD' => 1.06],
+                    now()->subDays(5)->toDateString() => ['ILS' => 3.92, 'USD' => 1.07],
+                    now()->subDays(1)->toDateString() => ['ILS' => 3.96, 'USD' => 1.08],
+                ],
+            ], 200),
+        ]);
+
+        $fx = app(\App\Services\ExchangeRateService::class);
+        $eurSeries = $fx->getHistoricalSeries('EUR', 'ILS', 30);
+        $this->assertTrue($eurSeries['is_live_history']);
+        $this->assertGreaterThanOrEqual(4, count($eurSeries['points']));
+        $this->assertSame(3.8, $eurSeries['min']);
+        $this->assertSame(4.0, $eurSeries['max']);
+        $this->assertGreaterThan(0, $eurSeries['change_pct']);
+
+        // Non-ECB USD-pegged currency (AED) also produces a real derived historical curve
+        $aedSeries = $fx->getHistoricalSeries('AED', 'ILS', 30);
+        $this->assertTrue($aedSeries['is_live_history']);
+        $this->assertGreaterThanOrEqual(4, count($aedSeries['points']));
+
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $tenant = Tenant::create([
+            'name' => 'Chart FX Agency',
+            'email' => 'chart-fx@tours.test',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'subscription_type' => 'lifetime',
+            'currency' => 'ILS',
+            'enabled_currencies' => ['ILS', 'EUR', 'USD', 'AED'],
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'Chart Owner',
+            'email' => 'chart-owner@tours.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $tenant->id,
+            'language' => 'he',
+        ]);
+
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('agent'));
+
+        Livewire::test(\App\Filament\Agent\Widgets\LiveExchangeRatesWidget::class)
+            ->assertSee('גרף מגמת שער החליפין')
+            ->assertSee('₪400.00')
+            ->call('selectCurrencyCard', 'USD')
+            ->assertSet('convertFrom', 'USD')
+            ->assertSet('convertTo', 'ILS')
+            ->call('setChartRange', 90)
+            ->assertSet('chartRange', 90)
+            ->call('swapCurrencies')
+            ->assertSet('convertFrom', 'ILS')
+            ->assertSet('convertTo', 'USD');
+    }
 }
