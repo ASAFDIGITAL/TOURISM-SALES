@@ -215,12 +215,12 @@
     }
 
     /* =========================================================================
-       FLOATING SUPPORT WIDGET (Agent Panel — Pinned Bottom-Left)
+       FLOATING SUPPORT WIDGET (Agent Panel — Pinned Bottom Inline-End: Left in RTL, Right in LTR)
        ========================================================================= */
     .ts-support-fab {
         position: fixed;
         bottom: 24px;
-        left: 24px;
+        inset-inline-end: 24px;
         z-index: 45;
         display: inline-flex;
         align-items: center;
@@ -282,7 +282,7 @@
     .ts-support-fab-badge {
         position: absolute;
         top: -8px;
-        right: -6px;
+        inset-inline-start: -6px;
         min-width: 24px;
         height: 24px;
         padding: 0 7px;
@@ -311,7 +311,7 @@
     .ts-support-drawer {
         position: fixed;
         bottom: 88px;
-        left: 24px;
+        inset-inline-end: 24px;
         z-index: 50;
         width: 400px;
         max-width: calc(100vw - 32px);
@@ -335,11 +335,11 @@
     @media (max-width: 640px) {
         .ts-support-fab {
             bottom: 16px;
-            left: 16px;
+            inset-inline-end: 16px;
         }
         .ts-support-drawer {
             bottom: 78px;
-            left: 12px;
+            inset-inline-end: 12px;
             width: calc(100vw - 24px);
             height: calc(100vh - 104px);
         }
@@ -349,7 +349,7 @@
     .ts-calc-fab {
         position: fixed;
         bottom: 84px;
-        left: 24px;
+        inset-inline-end: 24px;
         z-index: 48;
         display: inline-flex;
         align-items: center;
@@ -393,7 +393,7 @@
     .ts-calc-panel {
         position: fixed;
         bottom: 140px;
-        left: 24px;
+        inset-inline-end: 24px;
         z-index: 51;
         width: 280px;
         max-width: calc(100vw - 32px);
@@ -617,11 +617,11 @@
     @media (max-width: 640px) {
         .ts-calc-fab {
             bottom: 74px;
-            left: 16px;
+            inset-inline-end: 16px;
         }
         .ts-calc-panel {
             bottom: 128px;
-            left: 12px;
+            inset-inline-end: 12px;
             width: calc(100vw - 24px);
             max-width: 300px;
         }
@@ -631,7 +631,7 @@
     .ts-fx-fab {
         position: fixed;
         bottom: 140px;
-        left: 24px;
+        inset-inline-end: 24px;
         z-index: 47;
         display: inline-flex;
         align-items: center;
@@ -732,7 +732,7 @@
     @media (max-width: 640px) {
         .ts-fx-fab {
             bottom: 128px;
-            left: 16px;
+            inset-inline-end: 16px;
         }
         .ts-fx-modal-backdrop {
             padding: 10px;
