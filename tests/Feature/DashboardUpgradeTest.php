@@ -80,7 +80,9 @@ class DashboardUpgradeTest extends TestCase
             ->assertSeeLivewire(TripsStatusChartWidget::class)
             ->assertSeeLivewire(UpcomingDeparturesWidget::class)
             ->assertSeeLivewire(TopDestinationsChartWidget::class)
-            ->assertSee('Golden Tours');
+            ->assertSee('Golden Tours')
+            ->assertSee('ts-calc-fab', false)
+            ->assertSee('מחשבון');
 
         Livewire::actingAs($agent)
             ->test(UpcomingDeparturesWidget::class)

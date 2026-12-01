@@ -345,6 +345,288 @@
         }
     }
 
+    /* ── Floating Calculator Widget (above Support FAB) ── */
+    .ts-calc-fab {
+        position: fixed;
+        bottom: 84px;
+        left: 24px;
+        z-index: 48;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 16px 8px 10px;
+        border-radius: 9999px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        color: #f8fafc;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    [dir="rtl"] .ts-calc-fab {
+        padding: 8px 10px 8px 16px;
+    }
+
+    .ts-calc-fab:hover,
+    .ts-calc-fab.is-open {
+        transform: translateY(-2px);
+        border-color: rgba(245, 158, 11, 0.85);
+        box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(245, 158, 11, 0.22);
+    }
+
+    .ts-calc-fab-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 9999px;
+        background: rgba(245, 158, 11, 0.18);
+        border: 1px solid rgba(245, 158, 11, 0.55);
+        color: #fbbf24;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .ts-calc-panel {
+        position: fixed;
+        bottom: 140px;
+        left: 24px;
+        z-index: 51;
+        width: 280px;
+        max-width: calc(100vw - 32px);
+        border-radius: 18px;
+        overflow: hidden;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        box-shadow: 0 24px 52px -12px rgba(15, 23, 42, 0.34), 0 6px 18px -6px rgba(15, 23, 42, 0.14);
+    }
+
+    html.dark .ts-calc-panel {
+        background: #0f172a;
+        border-color: #334155;
+        box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72);
+    }
+
+    .ts-calc-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        color: #ffffff;
+    }
+
+    .ts-calc-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.84rem;
+        font-weight: 700;
+    }
+
+    .ts-calc-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .ts-calc-copy-btn {
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: rgba(245, 158, 11, 0.14);
+        color: #fde68a;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 4px 9px;
+        border-radius: 9999px;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ts-calc-copy-btn:hover {
+        background: rgba(245, 158, 11, 0.28);
+        border-color: rgba(245, 158, 11, 0.85);
+    }
+
+    .ts-calc-copied-text {
+        color: #86efac;
+    }
+
+    .ts-calc-close-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 9999px;
+        border: none;
+        background: rgba(255, 255, 255, 0.1);
+        color: #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+
+    .ts-calc-close-btn:hover {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+    }
+
+    .ts-calc-screen {
+        padding: 12px 14px 10px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    html.dark .ts-calc-screen {
+        background: #020617;
+        border-bottom-color: #1e293b;
+    }
+
+    .ts-calc-history {
+        min-height: 18px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #64748b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    html.dark .ts-calc-history {
+        color: #94a3b8;
+    }
+
+    .ts-calc-value {
+        font-size: 1.75rem;
+        line-height: 1.25;
+        font-weight: 800;
+        color: #0f172a;
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: none;
+    }
+
+    html.dark .ts-calc-value {
+        color: #f8fafc;
+    }
+
+    .ts-calc-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+        padding: 11px;
+    }
+
+    .ts-calc-key {
+        height: 44px;
+        border-radius: 11px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #0f172a;
+        font-size: 1.05rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+        user-select: none;
+    }
+
+    .ts-calc-key:hover {
+        background: #e2e8f0;
+    }
+
+    .ts-calc-key:active {
+        transform: scale(0.95);
+    }
+
+    html.dark .ts-calc-key {
+        background: #1e293b;
+        border-color: #334155;
+        color: #f8fafc;
+    }
+
+    html.dark .ts-calc-key:hover {
+        background: #334155;
+    }
+
+    .ts-calc-key-fn {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .ts-calc-key-fn:hover {
+        background: #cbd5e1;
+    }
+
+    html.dark .ts-calc-key-fn {
+        background: #172554;
+        border-color: #1e3a8a;
+        color: #cbd5e1;
+    }
+
+    html.dark .ts-calc-key-fn:hover {
+        background: #1e3a8a;
+    }
+
+    .ts-calc-key-op {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.35);
+        color: #b45309;
+        font-size: 1.2rem;
+    }
+
+    .ts-calc-key-op:hover,
+    .ts-calc-key-op.is-active {
+        background: #f59e0b;
+        border-color: #f59e0b;
+        color: #0f172a;
+    }
+
+    html.dark .ts-calc-key-op {
+        background: rgba(245, 158, 11, 0.18);
+        border-color: rgba(245, 158, 11, 0.4);
+        color: #fbbf24;
+    }
+
+    html.dark .ts-calc-key-op:hover,
+    html.dark .ts-calc-key-op.is-active {
+        background: #f59e0b;
+        color: #0f172a;
+    }
+
+    .ts-calc-key-eq {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        border-color: #d97706;
+        color: #0f172a;
+        font-size: 1.25rem;
+        font-weight: 800;
+    }
+
+    .ts-calc-key-eq:hover {
+        background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+    }
+
+    @media (max-width: 640px) {
+        .ts-calc-fab {
+            bottom: 74px;
+            left: 16px;
+        }
+        .ts-calc-panel {
+            bottom: 128px;
+            left: 12px;
+            width: calc(100vw - 24px);
+            max-width: 300px;
+        }
+    }
+
     .ts-support-header {
         display: flex;
         align-items: center;

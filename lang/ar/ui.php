@@ -1410,4 +1410,9 @@ return [
     'package_prompt_copied' => 'تم النسخ بنجاح!',
     'package_ai_prompt_hint' => 'يُبنى البرومبت تلقائياً من تفاصيل الباقة (الوجهة، السعر، التواريخ والفندق). انسخه والصقه في ChatGPT أو Gemini أو Midjourney لتوليد صورة احترافية خلال ثوانٍ.',
     'ticket_language' => 'لغة الطلب',
+    'floating_calculator' => 'حاسبة',
+    'calculator_copy' => 'نسخ النتيجة',
+    'calculator_copied' => 'تم النسخ!',
+    'calculator_clear' => 'مسح',
+    'calculator_error' => 'خطأ',
 ];
