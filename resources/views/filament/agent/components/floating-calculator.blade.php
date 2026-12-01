@@ -232,6 +232,7 @@
         }
     }"
     @keydown.window="onKeydown($event)"
+    @ts-close-calc.window="open = false"
 >
     {{-- Floating Calculator Trigger Button (above Support FAB) --}}
     <button

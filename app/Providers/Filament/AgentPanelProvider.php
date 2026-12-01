@@ -56,7 +56,8 @@ class AgentPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
-                fn (): string => view('filament.components.topbar-language-switcher')->render(),
+                fn (): string => view('filament.components.topbar-live-clock')->render()
+                    . view('filament.components.topbar-language-switcher')->render(),
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_BEFORE,

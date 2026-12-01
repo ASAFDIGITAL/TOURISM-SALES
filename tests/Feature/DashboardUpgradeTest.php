@@ -82,6 +82,8 @@ class DashboardUpgradeTest extends TestCase
             ->assertSeeLivewire(TopDestinationsChartWidget::class)
             ->assertSee('Golden Tours')
             ->assertSee('ts-calc-fab', false)
+            ->assertSee('ts-fx-fab', false)
+            ->assertSee('ts-topbar-clock', false)
             ->assertSee('מחשבון');
 
         Livewire::actingAs($agent)
@@ -104,7 +106,8 @@ class DashboardUpgradeTest extends TestCase
         $response->assertOk()
             ->assertDontSee('<h1', false)
             ->assertSeeLivewire(AdminOverview::class)
-            ->assertSeeLivewire(AdminGrowthChartWidget::class);
+            ->assertSeeLivewire(AdminGrowthChartWidget::class)
+            ->assertSee('ts-topbar-clock', false);
     }
 
     public function test_agent_can_create_new_customer_inline_while_creating_trip(): void

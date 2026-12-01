@@ -24,6 +24,12 @@ class LiveExchangeRatesWidget extends Widget
     public string $convertTo = 'ILS';
     public int $chartRange = 30;
 
+    public static function canView(): bool
+    {
+        // Displayed globally via the floating Exchange Rates button above the calculator.
+        return false;
+    }
+
     public function mount(): void
     {
         $tenant = Auth::user()?->getActiveTenant();

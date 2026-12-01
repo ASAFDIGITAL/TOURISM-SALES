@@ -627,6 +627,183 @@
         }
     }
 
+    /* ── Floating Exchange Rates Button & Modal (above Calculator FAB) ── */
+    .ts-fx-fab {
+        position: fixed;
+        bottom: 140px;
+        left: 24px;
+        z-index: 47;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 16px 8px 10px;
+        border-radius: 9999px;
+        border: 1px solid rgba(16, 185, 129, 0.42);
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        color: #f8fafc;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    [dir="rtl"] .ts-fx-fab {
+        padding: 8px 10px 8px 16px;
+    }
+
+    .ts-fx-fab:hover,
+    .ts-fx-fab.is-open {
+        transform: translateY(-2px);
+        border-color: rgba(16, 185, 129, 0.88);
+        box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    .ts-fx-fab-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 9999px;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(16, 185, 129, 0.55);
+        color: #34d399;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .ts-fx-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgba(2, 6, 23, 0.62);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+
+    .ts-fx-modal-sheet {
+        position: relative;
+        width: 100%;
+        max-width: 980px;
+        max-height: 90vh;
+        overflow-y: auto;
+        border-radius: 20px;
+        box-shadow: 0 30px 70px -15px rgba(2, 6, 23, 0.65);
+    }
+
+    .ts-fx-modal-body .ts-fx-card {
+        border-radius: 20px;
+        padding-top: 22px;
+    }
+
+    .ts-fx-modal-close {
+        position: absolute;
+        top: 12px;
+        inset-inline-end: 12px;
+        z-index: 10;
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(15, 23, 42, 0.85);
+        color: #f8fafc;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .ts-fx-modal-close:hover {
+        background: #f59e0b;
+        border-color: #f59e0b;
+        color: #0f172a;
+        transform: scale(1.06);
+    }
+
+    .ts-fx-modal-body .ts-fx-header {
+        padding-inline-end: 42px;
+    }
+
+    @media (max-width: 640px) {
+        .ts-fx-fab {
+            bottom: 128px;
+            left: 16px;
+        }
+        .ts-fx-modal-backdrop {
+            padding: 10px;
+            align-items: flex-end;
+        }
+        .ts-fx-modal-sheet {
+            max-height: 88vh;
+            border-radius: 18px;
+        }
+    }
+
+    /* ── Topbar Live Clock & Date Pill ── */
+    .ts-topbar-clock {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 10px;
+        background: rgba(148, 163, 184, 0.14);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        margin-inline-end: 6px;
+        line-height: 1.2;
+    }
+
+    html.dark .ts-topbar-clock {
+        background: rgba(30, 41, 59, 0.72);
+        border-color: rgba(148, 163, 184, 0.22);
+        color: #f1f5f9;
+    }
+
+    .ts-topbar-clock-sep {
+        width: 4px;
+        height: 4px;
+        border-radius: 9999px;
+        background: #f59e0b;
+        flex-shrink: 0;
+    }
+
+    .ts-topbar-clock-time {
+        font-weight: 800;
+        color: #d97706;
+    }
+
+    html.dark .ts-topbar-clock-time {
+        color: #fbbf24;
+    }
+
+    @media (max-width: 768px) {
+        .ts-topbar-clock-day {
+            display: none;
+        }
+        .ts-topbar-clock {
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            gap: 5px;
+        }
+    }
+
+    @media (max-width: 460px) {
+        .ts-topbar-clock-date {
+            display: none;
+        }
+        .ts-topbar-clock-sep {
+            display: none;
+        }
+    }
+
     .ts-support-header {
         display: flex;
         align-items: center;
