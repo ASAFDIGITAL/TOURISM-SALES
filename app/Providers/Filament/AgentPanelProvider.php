@@ -66,6 +66,7 @@ class AgentPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::CONTENT_START,
                 fn (): string => view('filament.agent.components.trial-banner')->render()
+                    . view('filament.agent.components.whatsapp-health-monitor')->render()
                     . view('filament.agent.components.system-announcements-banner')->render(),
             )
             ->renderHook(

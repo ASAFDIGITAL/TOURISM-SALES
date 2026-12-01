@@ -172,6 +172,7 @@ class EvolutionWhatsAppService
         }
 
         $instanceName = (string) $tenant->whatsapp_instance_name;
+        self::clearHealthCache($tenant->id);
 
         try {
             $res = $this->client()->get("/instance/connectionState/{$instanceName}");
@@ -239,6 +240,137 @@ class EvolutionWhatsAppService
     }
 
     /**
+     * Lightweight background health check (short 4s timeout, cached 3 min when healthy)
+     * that verifies whether an agency's previously linked WhatsApp number is still live.
+     *
+     * @return array{checked: bool, status: string, was_linked: bool, phone: ?string, disconnected_alert: bool}
+     */
+    public function backgroundHealthCheck(Tenant $tenant, bool $force = false): array
+    {
+        if (! $tenant->hasWhatsAppAutomationEnabled() || ! $this->isConfigured()) {
+            return [
+                'checked' => false,
+                'status' => 'disabled',
+                'was_linked' => false,
+                'phone' => null,
+                'disconnected_alert' => false,
+            ];
+        }
+
+        if (blank($tenant->whatsapp_instance_name)) {
+            return [
+                'checked' => false,
+                'status' => 'never_connected',
+                'was_linked' => false,
+                'phone' => null,
+                'disconnected_alert' => false,
+            ];
+        }
+
+        $cacheKey = self::healthCacheKey($tenant->id);
+        if (! $force) {
+            $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
+
+        $instanceName = (string) $tenant->whatsapp_instance_name;
+
+        try {
+            $res = Http::baseUrl((string) config('services.evolution.url'))
+                ->timeout(4)
+                ->connectTimeout(2.5)
+                ->withHeaders([
+                    'apikey' => (string) config('services.evolution.api_key'),
+                    'Accept' => 'application/json',
+                ])
+                ->get("/instance/connectionState/{$instanceName}");
+
+            if ($res->successful()) {
+                $state = (string) ($res->json('instance.state') ?? 'close');
+                if ($state === 'open') {
+                    $phone = $tenant->whatsapp_phone ?: $this->fetchOwnerPhone($instanceName);
+                    if ($tenant->whatsapp_status !== 'connected' || ($phone && $tenant->whatsapp_phone !== $phone)) {
+                        $tenant->forceFill([
+                            'whatsapp_status' => 'connected',
+                            'whatsapp_phone' => $phone ?: $tenant->whatsapp_phone,
+                            'whatsapp_connected_at' => $tenant->whatsapp_connected_at ?? now(),
+                        ])->saveQuietly();
+                    }
+
+                    $result = [
+                        'checked' => true,
+                        'status' => 'connected',
+                        'was_linked' => true,
+                        'phone' => $tenant->whatsapp_phone,
+                        'disconnected_alert' => false,
+                    ];
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addMinutes(3));
+
+                    return $result;
+                }
+
+                $mapped = $state === 'connecting' ? 'connecting' : 'disconnected';
+                $tenant->forceFill([
+                    'whatsapp_status' => $mapped,
+                ])->saveQuietly();
+
+                $result = [
+                    'checked' => true,
+                    'status' => $mapped,
+                    'was_linked' => true,
+                    'phone' => $tenant->whatsapp_phone,
+                    'disconnected_alert' => true,
+                ];
+                \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addSeconds(45));
+
+                return $result;
+            }
+
+            if ($res->status() === 404) {
+                $tenant->forceFill([
+                    'whatsapp_status' => 'disconnected',
+                ])->saveQuietly();
+
+                $result = [
+                    'checked' => true,
+                    'status' => 'disconnected',
+                    'was_linked' => true,
+                    'phone' => $tenant->whatsapp_phone,
+                    'disconnected_alert' => true,
+                ];
+                \Illuminate\Support\Facades\Cache::put($cacheKey, $result, now()->addSeconds(45));
+
+                return $result;
+            }
+        } catch (\Throwable $e) {
+            Log::debug('EvolutionWhatsAppService: backgroundHealthCheck skipped on transient error', [
+                'tenant_id' => $tenant->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return [
+            'checked' => false,
+            'status' => (string) ($tenant->whatsapp_status ?: 'disconnected'),
+            'was_linked' => true,
+            'phone' => $tenant->whatsapp_phone,
+            'disconnected_alert' => $tenant->whatsapp_status !== 'connected',
+        ];
+    }
+
+    public static function healthCacheKey(int $tenantId): string
+    {
+        return 'wa_bg_health_' . $tenantId;
+    }
+
+    public static function clearHealthCache(int $tenantId): void
+    {
+        \Illuminate\Support\Facades\Cache::forget(self::healthCacheKey($tenantId));
+    }
+
+    /**
      * Disconnect/logout the agency's WhatsApp session.
      *
      * @return array{success: bool, error: ?string}
@@ -256,6 +388,7 @@ class EvolutionWhatsAppService
         }
 
         $instanceName = (string) $tenant->whatsapp_instance_name;
+        self::clearHealthCache($tenant->id);
 
         try {
             $this->client()->delete("/instance/logout/{$instanceName}");

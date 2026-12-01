@@ -111,3 +111,15 @@ Route::middleware(['auth'])->prefix('billing/payplus')->name('payplus.')->group(
     Route::get('/success', [PayPlusController::class, 'success'])->name('success');
     Route::get('/failure', [PayPlusController::class, 'failure'])->name('failure');
 });
+
+Route::middleware(['auth'])->get('/agent/whatsapp-health-check', function (\App\Services\EvolutionWhatsAppService $wa) {
+    $tenant = auth()->user()?->getActiveTenant();
+    if (! $tenant) {
+        return response()->json(['checked' => false, 'status' => 'none', 'disconnected_alert' => false]);
+    }
+
+    $result = $wa->backgroundHealthCheck($tenant);
+    $result['reconnect_url'] = \App\Filament\Agent\Pages\WhatsAppConnect::getUrl(panel: 'agent');
+
+    return response()->json($result);
+})->name('agent.whatsapp.health');

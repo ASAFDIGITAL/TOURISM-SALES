@@ -600,4 +600,70 @@ class WhatsAppAutomationAndCampaignsTest extends TestCase
             ->assertSee('מערכת מעולה שחסכה לנו המון זמן כל יום!')
             ->assertSee('hero-tourism-bg.jpg');
     }
+
+    public function test_background_whatsapp_health_check_detects_disconnect_and_alerts_agent(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        [, $pro] = $this->seedPlans();
+
+        $tenant = Tenant::create([
+            'name' => 'Health Check Agency',
+            'email' => 'health@agency.test',
+            'phone' => '050-5551234',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'currency' => 'ILS',
+            'language' => 'he',
+            'whatsapp_instance_name' => 'agency_health_1',
+            'whatsapp_status' => 'connected',
+            'whatsapp_phone' => '972505551234',
+            'whatsapp_connected_at' => now(),
+        ]);
+
+        $agent = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'language' => 'he',
+        ]);
+
+        // 1. Gateway reports connection closed -> then later open after reconnect
+        Http::fake([
+            'https://wa.asafdigital.com/instance/connectionState/agency_health_1' => Http::sequence()
+                ->push(['instance' => ['state' => 'close']], 200)
+                ->push(['instance' => ['state' => 'open']], 200),
+        ]);
+
+        $this->actingAs($agent)
+            ->getJson(route('agent.whatsapp.health'))
+            ->assertOk()
+            ->assertJson([
+                'checked' => true,
+                'status' => 'disconnected',
+                'disconnected_alert' => true,
+            ]);
+
+        $this->assertSame('disconnected', $tenant->fresh()->whatsapp_status);
+
+        // Agent dashboard renders the background monitor & disconnect warning text
+        $this->actingAs($agent)
+            ->get('/agent')
+            ->assertOk()
+            ->assertSee('ts_wa_disconnect_snooze_', false)
+            ->assertSee('מספר הוואטסאפ שלך לא מחובר!');
+
+        // 2. Once reconnected on gateway, clearing cache and checking again restores connected status silently
+        \App\Services\EvolutionWhatsAppService::clearHealthCache($tenant->id);
+
+        $this->actingAs($agent)
+            ->getJson(route('agent.whatsapp.health'))
+            ->assertOk()
+            ->assertJson([
+                'checked' => true,
+                'status' => 'connected',
+                'disconnected_alert' => false,
+            ]);
+
+        $this->assertSame('connected', $tenant->fresh()->whatsapp_status);
+    }
 }

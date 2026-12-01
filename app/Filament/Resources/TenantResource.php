@@ -304,6 +304,38 @@ class TenantResource extends Resource
 
                         return $ratio >= 1 ? 'danger' : ($ratio >= 0.8 ? 'warning' : 'success');
                     }),
+                Tables\Columns\TextColumn::make('wa_connection_status')
+                    ->label(__('ui.wa_status_col'))
+                    ->state(function (Tenant $record): string {
+                        if (! $record->hasWhatsAppAutomationEnabled()) {
+                            return '—';
+                        }
+                        if ($record->isWhatsAppConnected()) {
+                            return __('ui.wa_status_connected');
+                        }
+                        if (filled($record->whatsapp_instance_name)) {
+                            return __('ui.wa_status_disconnected');
+                        }
+
+                        return __('ui.wa_status_not_linked');
+                    })
+                    ->description(fn (Tenant $record): ?string => $record->isWhatsAppConnected() && filled($record->whatsapp_phone)
+                        ? '+' . ltrim((string) $record->whatsapp_phone, '+')
+                        : null)
+                    ->badge()
+                    ->color(function (Tenant $record): string {
+                        if (! $record->hasWhatsAppAutomationEnabled()) {
+                            return 'gray';
+                        }
+                        if ($record->isWhatsAppConnected()) {
+                            return 'success';
+                        }
+                        if (filled($record->whatsapp_instance_name)) {
+                            return 'danger';
+                        }
+
+                        return 'gray';
+                    }),
                 Tables\Columns\TextColumn::make('wa_quota_usage')
                     ->label(__('ui.monthly_wa_short'))
                     ->state(function (Tenant $record): string {
@@ -386,6 +418,29 @@ class TenantResource extends Resource
                         'suspended' => __('ui.suspended'),
                         'closed' => __('ui.closed'),
                     ]),
+                Tables\Filters\SelectFilter::make('wa_connection')
+                    ->label(__('ui.wa_status_col'))
+                    ->options([
+                        'connected' => __('ui.wa_filter_connected'),
+                        'disconnected' => __('ui.wa_filter_disconnected'),
+                        'not_linked' => __('ui.wa_filter_not_linked'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        if ($value === 'connected') {
+                            return $query->where('whatsapp_status', 'connected');
+                        }
+                        if ($value === 'disconnected') {
+                            return $query->whereNotNull('whatsapp_instance_name')
+                                ->where('whatsapp_instance_name', '!=', '')
+                                ->where(fn (Builder $q) => $q->whereNull('whatsapp_status')->orWhere('whatsapp_status', '!=', 'connected'));
+                        }
+                        if ($value === 'not_linked') {
+                            return $query->where(fn (Builder $q) => $q->whereNull('whatsapp_instance_name')->orWhere('whatsapp_instance_name', ''));
+                        }
+
+                        return $query;
+                    }),
                 Tables\Filters\SelectFilter::make('renewal_state')
                     ->label(__('ui.renewal_filter_label'))
                     ->options([
