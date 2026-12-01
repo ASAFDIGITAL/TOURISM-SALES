@@ -108,6 +108,8 @@ class DashboardUpgradeTest extends TestCase
             ->assertSeeLivewire(AdminOverview::class)
             ->assertSeeLivewire(AdminGrowthChartWidget::class)
             ->assertSee('ts-topbar-clock', false);
+
+        $this->actingAs($admin)->get('/admin/tenants')->assertOk();
     }
 
     public function test_agent_can_create_new_customer_inline_while_creating_trip(): void
