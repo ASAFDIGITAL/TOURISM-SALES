@@ -59,7 +59,11 @@ class SubscriptionInvoiceResource extends Resource
                     ->color(fn (?string $state): string => $state === 'upay' ? 'info' : 'gray'),
                 Tables\Columns\TextColumn::make('billing_cycle')
                     ->label(__('ui.billing_cycle_label'))
-                    ->formatStateUsing(fn (string $state): string => $state === 'yearly' ? __('ui.billing_yearly') : __('ui.billing_monthly')),
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'yearly' => __('ui.billing_yearly'),
+                        'one_time' => __('ui.wa_addon_pay_onetime_btn'),
+                        default => __('ui.billing_monthly'),
+                    }),
                 Tables\Columns\TextColumn::make('subtotal_amount')
                     ->label(__('ui.subtotal_before_vat'))
                     ->formatStateUsing(fn ($state, SubscriptionInvoice $record): string => $record->getCurrencySymbol() . number_format((float) $state, 2)),

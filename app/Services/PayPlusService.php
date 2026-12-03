@@ -646,11 +646,17 @@ class PayPlusService
         $invoiceNumber = (string) (data_get($payload, 'invoice.number')
             ?? data_get($dataNode, 'invoice.number')
             ?? data_get($payload, 'invoice_number')
+            ?? data_get($dataNode, 'invoice_number')
+            ?? data_get($tx, 'invoice_number')
             ?? '');
         $invoiceUrl = (string) (data_get($payload, 'invoice.original_doc_url')
             ?? data_get($payload, 'invoice.doc_url')
+            ?? data_get($payload, 'invoice.copy_doc_url')
             ?? data_get($dataNode, 'invoice.original_doc_url')
+            ?? data_get($dataNode, 'invoice_original_url')
+            ?? data_get($payload, 'invoice_original_url')
             ?? data_get($payload, 'invoice_url')
+            ?? data_get($dataNode, 'invoice_url')
             ?? '');
 
         // Resolve existing invoice or tenant (handles both initial checkout & recurring renewal!)
