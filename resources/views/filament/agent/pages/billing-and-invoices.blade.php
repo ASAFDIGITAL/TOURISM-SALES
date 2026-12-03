@@ -172,6 +172,7 @@
 
                             <div style="margin-top: 10px; font-size: 0.82rem; color: #64748b; display: flex; flex-direction: column; gap: 4px;">
                                 <div>• {{ __('ui.plan_feat_users', ['count' => $plan->included_users + $extraSeats]) }}</div>
+                                <div style="color:#0284c7; font-weight:700;">• {{ __('ui.plan_feat_leads_webhook') }}</div>
                                 @if ($plan->monthly_email_limit !== null)
                                     <div>• {{ __('ui.plan_feat_monthly_emails', ['count' => $plan->monthly_email_limit]) }}</div>
                                 @endif

@@ -1557,4 +1557,5 @@ return [
     'crm_lead_view_agency' => 'View Agency',
     'crm_lead_all_tab' => 'All',
     'created_at' => 'Created At',
+    'plan_feat_leads_webhook' => 'Mini Leads CRM + Auto Facebook, Instagram & Website Webhook',
 ];

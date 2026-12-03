@@ -1855,6 +1855,10 @@
                             </li>
                             <li>
                                 <span class="plan-check">✓</span>
+                                <span style="font-weight: 700;">{{ __('ui.plan_feat_leads_webhook') }}</span>
+                            </li>
+                            <li>
+                                <span class="plan-check">✓</span>
                                 <span>{{ __('ui.plan_feat_pdf_whatsapp') }}</span>
                             </li>
                             <li>
@@ -1946,6 +1950,10 @@
                         <li>
                             <span class="plan-check">✓</span>
                             <span>{{ __('ui.plan_custom_f4') }}</span>
+                        </li>
+                        <li>
+                            <span class="plan-check">✓</span>
+                            <span style="font-weight: 700;">{{ __('ui.plan_feat_leads_webhook') }}</span>
                         </li>
                     </ul>
 
