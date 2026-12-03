@@ -215,41 +215,71 @@
     }
 
     /* =========================================================================
-       FLOATING SUPPORT WIDGET (Agent Panel — Pinned Bottom Inline-End: Left in RTL, Right in LTR)
+       FLOATING AGENT TOOL DOCK (Compact Horizontal Circular Icons — Zero Table Overlap)
        ========================================================================= */
-    .ts-support-fab {
-        position: fixed;
-        bottom: 24px;
-        inset-inline-end: 24px;
-        z-index: 45;
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 18px 10px 12px;
-        border-radius: 9999px;
-        border: 1px solid rgba(245, 158, 11, 0.35);
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        color: #ffffff;
-        font-size: 0.875rem;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    .fi-main {
+        padding-bottom: 78px !important;
     }
 
-    [dir="rtl"] .ts-support-fab {
-        padding: 10px 12px 10px 18px;
+    .ts-fab-tooltip {
+        position: absolute;
+        bottom: calc(100% + 9px);
+        inset-inline-end: 0;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        font-size: 0.74rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.45);
+        opacity: 0;
+        transform: translateY(4px);
+        pointer-events: none;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .ts-support-fab:hover .ts-fab-tooltip,
+    .ts-support-fab:focus-visible .ts-fab-tooltip,
+    .ts-calc-fab:hover .ts-fab-tooltip,
+    .ts-calc-fab:focus-visible .ts-fab-tooltip,
+    .ts-fx-fab:hover .ts-fab-tooltip,
+    .ts-fx-fab:focus-visible .ts-fab-tooltip {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .ts-support-fab {
+        position: fixed;
+        bottom: 14px;
+        inset-inline-end: 16px;
+        z-index: 45;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        color: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
 
     .ts-support-fab:hover {
         transform: translateY(-2px);
-        border-color: rgba(245, 158, 11, 0.8);
-        box-shadow: 0 16px 32px -6px rgba(15, 23, 42, 0.5), 0 4px 14px rgba(245, 158, 11, 0.25);
+        border-color: rgba(245, 158, 11, 0.9);
+        box-shadow: 0 14px 26px -6px rgba(15, 23, 42, 0.5), 0 4px 12px rgba(245, 158, 11, 0.25);
     }
 
     .ts-support-fab-icon {
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
         border-radius: 9999px;
         background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
         color: #0f172a;
@@ -310,13 +340,13 @@
 
     .ts-support-drawer {
         position: fixed;
-        bottom: 88px;
-        inset-inline-end: 24px;
+        bottom: 66px;
+        inset-inline-end: 16px;
         z-index: 50;
         width: 400px;
         max-width: calc(100vw - 32px);
         height: 560px;
-        max-height: calc(100vh - 116px);
+        max-height: calc(100vh - 96px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -334,47 +364,43 @@
 
     @media (max-width: 640px) {
         .ts-support-fab {
-            bottom: 16px;
-            inset-inline-end: 16px;
+            bottom: 12px;
+            inset-inline-end: 12px;
         }
         .ts-support-drawer {
-            bottom: 78px;
+            bottom: 62px;
             inset-inline-end: 12px;
             width: calc(100vw - 24px);
-            height: calc(100vh - 104px);
+            height: calc(100vh - 88px);
         }
     }
 
-    /* ── Floating Calculator Widget (above Support FAB) ── */
+    /* ── Floating Calculator Widget (Horizontal Dock beside Support FAB) ── */
     .ts-calc-fab {
         position: fixed;
-        bottom: 84px;
-        inset-inline-end: 24px;
+        bottom: 14px;
+        inset-inline-end: 66px;
         z-index: 48;
+        width: 42px;
+        height: 42px;
+        padding: 0;
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 8px 16px 8px 10px;
+        justify-content: center;
         border-radius: 9999px;
-        border: 1px solid rgba(148, 163, 184, 0.35);
+        border: 1px solid rgba(148, 163, 184, 0.38);
         background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
         color: #f8fafc;
-        font-size: 0.84rem;
-        font-weight: 700;
         cursor: pointer;
-        box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
         transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    }
-
-    [dir="rtl"] .ts-calc-fab {
-        padding: 8px 10px 8px 16px;
     }
 
     .ts-calc-fab:hover,
     .ts-calc-fab.is-open {
         transform: translateY(-2px);
         border-color: rgba(245, 158, 11, 0.85);
-        box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(245, 158, 11, 0.22);
+        box-shadow: 0 14px 26px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(245, 158, 11, 0.22);
     }
 
     .ts-calc-fab-icon {
@@ -392,8 +418,8 @@
 
     .ts-calc-panel {
         position: fixed;
-        bottom: 140px;
-        inset-inline-end: 24px;
+        bottom: 66px;
+        inset-inline-end: 16px;
         z-index: 51;
         width: 280px;
         max-width: calc(100vw - 32px);
@@ -616,47 +642,43 @@
 
     @media (max-width: 640px) {
         .ts-calc-fab {
-            bottom: 74px;
-            inset-inline-end: 16px;
+            bottom: 12px;
+            inset-inline-end: 60px;
         }
         .ts-calc-panel {
-            bottom: 128px;
+            bottom: 62px;
             inset-inline-end: 12px;
             width: calc(100vw - 24px);
             max-width: 300px;
         }
     }
 
-    /* ── Floating Exchange Rates Button & Modal (above Calculator FAB) ── */
+    /* ── Floating Exchange Rates Button & Modal (Horizontal Dock beside Calculator FAB) ── */
     .ts-fx-fab {
         position: fixed;
-        bottom: 140px;
-        inset-inline-end: 24px;
+        bottom: 14px;
+        inset-inline-end: 116px;
         z-index: 47;
+        width: 42px;
+        height: 42px;
+        padding: 0;
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 8px 16px 8px 10px;
+        justify-content: center;
         border-radius: 9999px;
-        border: 1px solid rgba(16, 185, 129, 0.42);
+        border: 1px solid rgba(16, 185, 129, 0.45);
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
         color: #f8fafc;
-        font-size: 0.84rem;
-        font-weight: 700;
         cursor: pointer;
-        box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
         transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    }
-
-    [dir="rtl"] .ts-fx-fab {
-        padding: 8px 10px 8px 16px;
     }
 
     .ts-fx-fab:hover,
     .ts-fx-fab.is-open {
         transform: translateY(-2px);
         border-color: rgba(16, 185, 129, 0.88);
-        box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(16, 185, 129, 0.25);
+        box-shadow: 0 14px 26px -6px rgba(15, 23, 42, 0.48), 0 4px 12px rgba(16, 185, 129, 0.25);
     }
 
     .ts-fx-fab-icon {
@@ -731,8 +753,8 @@
 
     @media (max-width: 640px) {
         .ts-fx-fab {
-            bottom: 128px;
-            inset-inline-end: 16px;
+            bottom: 12px;
+            inset-inline-end: 108px;
         }
         .ts-fx-modal-backdrop {
             padding: 10px;

@@ -260,7 +260,7 @@
                 <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
         </span>
-        <span>{{ __('ui.floating_calculator') }}</span>
+        <span class="ts-fab-tooltip">{{ __('ui.floating_calculator') }}</span>
     </button>
 
     {{-- Floating Calculator Popup Panel --}}

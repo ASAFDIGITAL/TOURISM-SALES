@@ -29,7 +29,7 @@
                 <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
         </span>
-        <span>{{ __('ui.live_exchange_rates_widget_title') }}</span>
+        <span class="ts-fab-tooltip">{{ __('ui.live_exchange_rates_widget_title') }}</span>
     </button>
 
     {{-- Floating Exchange Rates Calculator & Charts Modal --}}

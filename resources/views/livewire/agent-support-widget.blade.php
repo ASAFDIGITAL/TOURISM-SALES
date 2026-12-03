@@ -29,7 +29,7 @@
             @endif
         </span>
 
-        <span>{{ __('ui.support_floating_button') }}</span>
+        <span class="ts-fab-tooltip">{{ __('ui.support_floating_button') }}</span>
 
         @if ($this->unreadTotal > 0)
             <span class="ts-support-fab-badge">
