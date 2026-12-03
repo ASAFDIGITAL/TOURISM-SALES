@@ -1702,4 +1702,11 @@ return [
     'admin_plan_col_revenue' => 'הכנסות בפועל',
     'admin_plan_col_mrr' => 'MRR צפוי',
     'admin_plan_unassigned' => 'ללא חבילה',
+    'total' => 'סה"כ',
+    'total_incl_vat_short' => 'סה"כ כולל :vat% מע"מ: :total',
+    'plan_seats_desc' => 'כולל עד :count משתמשים',
+    'plan_email_limit' => 'עד :count תזכורות ואימיילים בחודש',
+    'plan_email_unlimited' => 'תזכורות ואימיילים ללא הגבלה',
+    'plan_sms_limit' => 'עד :count הודעות SMS בחודש',
+    'plan_sms_unlimited' => 'הודעות SMS ללא הגבלה',
 ];

@@ -1700,4 +1700,11 @@ return [
     'admin_plan_col_revenue' => 'الإيراد الفعلي',
     'admin_plan_col_mrr' => 'MRR المتوقع',
     'admin_plan_unassigned' => 'بدون باقة',
+    'total' => 'الإجمالي',
+    'total_incl_vat_short' => 'الإجمالي شامل :vat% ض.ق.م: :total',
+    'plan_seats_desc' => 'يشمل حتى :count مستخدمين',
+    'plan_email_limit' => 'حتى :count تذكير وبريد إلكتروني شهرياً',
+    'plan_email_unlimited' => 'تذكيرات وبريد إلكتروني غير محدود',
+    'plan_sms_limit' => 'حتى :count رسالة SMS شهرياً',
+    'plan_sms_unlimited' => 'رسائل SMS غير محدودة',
 ];

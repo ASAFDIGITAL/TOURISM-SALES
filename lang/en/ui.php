@@ -1702,4 +1702,11 @@ return [
     'admin_plan_col_revenue' => 'Collected Revenue',
     'admin_plan_col_mrr' => 'Expected MRR',
     'admin_plan_unassigned' => 'Unassigned Plan',
+    'total' => 'Total',
+    'total_incl_vat_short' => 'Total incl. :vat% VAT: :total',
+    'plan_seats_desc' => 'Includes up to :count users',
+    'plan_email_limit' => 'Up to :count reminders & emails/month',
+    'plan_email_unlimited' => 'Unlimited reminders & emails',
+    'plan_sms_limit' => 'Up to :count SMS messages/month',
+    'plan_sms_unlimited' => 'Unlimited SMS messages',
 ];
