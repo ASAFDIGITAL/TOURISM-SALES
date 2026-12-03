@@ -8,6 +8,7 @@ use App\Models\Plan;
 use App\Models\SubscriptionInvoice;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
+use App\Services\AdminTenantAutomationService;
 use App\Services\PayPlusService;
 use App\Services\SupportTicketService;
 use Filament\Notifications\Notification;
@@ -31,6 +32,12 @@ class BillingAndInvoices extends Page
     public ?string $appliedCouponCode = null;
 
     public ?string $couponError = null;
+
+    public bool $showCancelModal = false;
+
+    public string $cancelMode = 'request';
+
+    public string $cancelReason = '';
 
     public static function getNavigationLabel(): string
     {
@@ -146,6 +153,112 @@ class BillingAndInvoices extends Page
             ->send();
     }
 
+    public function openCancelModal(): void
+    {
+        $user = Auth::user();
+        $tenant = $user?->getActiveTenant();
+        if (! $user || ! $tenant || ! $user->isAgencyOwner()) {
+            return;
+        }
+
+        $canStopDirectly = app(PayPlusService::class)->canManageRecurringDirectly($tenant);
+        $this->cancelMode = $canStopDirectly ? 'stop_now' : 'request';
+        $this->cancelReason = '';
+        $this->showCancelModal = true;
+    }
+
+    public function closeCancelModal(): void
+    {
+        $this->showCancelModal = false;
+        $this->cancelReason = '';
+    }
+
+    public function submitSubscriptionStop(): void
+    {
+        $user = Auth::user();
+        $tenant = $user?->getActiveTenant()?->load('plan');
+        if (! $user || ! $tenant || ! $user->isAgencyOwner()) {
+            return;
+        }
+
+        $reason = trim($this->cancelReason);
+        $payPlus = app(PayPlusService::class);
+        $canStopDirectly = $payPlus->canManageRecurringDirectly($tenant);
+        $wantsDirectStop = $this->cancelMode === 'stop_now' && $canStopDirectly;
+
+        if ($wantsDirectStop) {
+            $res = $payPlus->cancelRecurringStandingOrder($tenant);
+            if ($res['ok'] ?? false) {
+                $ticket = app(SupportTicketService::class)->createTicket(
+                    tenant: $tenant,
+                    creator: $user,
+                    subject: __('ui.sub_stopped_ticket_subject'),
+                    body: __('ui.sub_stopped_ticket_body', [
+                        'agency' => $tenant->name,
+                        'plan' => $tenant->plan?->getLocalizedName() ?? '-',
+                        'reason' => $reason !== '' ? $reason : __('ui.no_reason_provided'),
+                    ]),
+                    category: SupportTicket::CATEGORY_BILLING,
+                    priority: SupportTicket::PRIORITY_HIGH,
+                    senderType: SupportMessage::SENDER_AGENT,
+                );
+
+                app(AdminTenantAutomationService::class)->notifyAdminsBillingAction(
+                    tenant: $tenant,
+                    actionType: 'cancelled_direct',
+                    actor: $user,
+                    reason: $reason,
+                    ticketId: $ticket->id,
+                );
+
+                $this->closeCancelModal();
+
+                Notification::make()
+                    ->success()
+                    ->title(__('ui.sub_stopped_success_title'))
+                    ->body(__('ui.sub_stopped_success_body'))
+                    ->send();
+
+                return;
+            }
+        }
+
+        // Request cancellation mode (or graceful fallback if direct API stop returned an error)
+        $tenant->update([
+            'payplus_status' => 'cancel_requested',
+        ]);
+
+        $ticket = app(SupportTicketService::class)->createTicket(
+            tenant: $tenant,
+            creator: $user,
+            subject: __('ui.sub_cancel_request_ticket_subject'),
+            body: __('ui.sub_cancel_request_ticket_body', [
+                'agency' => $tenant->name,
+                'plan' => $tenant->plan?->getLocalizedName() ?? '-',
+                'reason' => $reason !== '' ? $reason : __('ui.no_reason_provided'),
+            ]),
+            category: SupportTicket::CATEGORY_BILLING,
+            priority: SupportTicket::PRIORITY_URGENT,
+            senderType: SupportMessage::SENDER_AGENT,
+        );
+
+        app(AdminTenantAutomationService::class)->notifyAdminsBillingAction(
+            tenant: $tenant,
+            actionType: 'cancel_request',
+            actor: $user,
+            reason: $reason,
+            ticketId: $ticket->id,
+        );
+
+        $this->closeCancelModal();
+
+        Notification::make()
+            ->success()
+            ->title(__('ui.sub_cancel_request_sent_title'))
+            ->body(__('ui.sub_cancel_request_sent_body'))
+            ->send();
+    }
+
     protected function getViewData(): array
     {
         $tenant = Auth::user()?->getActiveTenant()?->load('plan');
@@ -170,6 +283,7 @@ class BillingAndInvoices extends Page
         return [
             'tenant' => $tenant,
             'payPlusConfigured' => $payPlus->isConfigured(),
+            'canManageRecurringDirectly' => $tenant ? $payPlus->canManageRecurringDirectly($tenant) : false,
             'payPlusEnv' => config('payplus.env'),
             'vatRate' => $payPlus->getVatRate(),
             'activeCoupon' => $activeCoupon,

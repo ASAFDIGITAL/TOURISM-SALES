@@ -209,6 +209,143 @@ class AdminTenantAutomationService
     }
 
     /**
+     * Immediately notify all super admins (Bell + Web Push + Email) and platform owner WhatsApp
+     * when an agency updates payment details, stops auto-renewal, or sends a cancellation request.
+     */
+    public function notifyAdminsBillingAction(
+        Tenant $tenant,
+        string $actionType,
+        ?User $actor = null,
+        ?string $reason = null,
+        ?int $ticketId = null,
+    ): void {
+        $adminUrl = rtrim((string) config('app.url', 'https://tourism.asafdigital.com'), '/') . '/admin/tenants/' . $tenant->id . '/edit';
+        $planName = $tenant->plan?->getLocalizedName('he') ?? '-';
+        $phone = $this->resolveAgencyPhone($tenant, $actor) ?: '-';
+        $expiresStr = $tenant->expires_at ? \Carbon\Carbon::parse($tenant->expires_at)->format('d/m/Y') : '-';
+        $cleanReason = trim((string) $reason);
+
+        [$title, $badge, $tone, $waHeading] = match ($actionType) {
+            'cancelled_direct' => [
+                __('ui.admin_sub_cancelled_title', ['tenant' => $tenant->name]),
+                __('ui.admin_alert_badge_payment'),
+                'danger',
+                '🛑 *סוכנות עצרה חיוב אוטומטי (מנוי בוטל)*',
+            ],
+            'card_update_request' => [
+                __('ui.admin_card_update_req_title', ['tenant' => $tenant->name]),
+                __('ui.admin_alert_badge_payment'),
+                'warning',
+                '💳 *סוכנות ביקשה לעדכן פרטי תשלום / כרטיס אשראי*',
+            ],
+            default => [
+                __('ui.admin_sub_cancel_req_title', ['tenant' => $tenant->name]),
+                __('ui.admin_alert_badge_payment'),
+                'warning',
+                '⚠️ *בקשת עצירה / ביטול מנוי מסוכנות*',
+            ],
+        };
+
+        $body = $cleanReason !== ''
+            ? __('ui.admin_billing_action_body_with_reason', [
+                'tenant' => $tenant->name,
+                'plan' => $planName,
+                'reason' => $cleanReason,
+            ])
+            : __('ui.admin_billing_action_body', [
+                'tenant' => $tenant->name,
+                'plan' => $planName,
+            ]);
+
+        $webPush = app(WebPushService::class);
+        $mailService = app(AdminAlertMailService::class);
+
+        $details = [
+            __('ui.agency_name') => $tenant->name,
+            __('ui.phone') => $phone,
+            __('ui.email') => (string) ($tenant->email ?: ($actor?->email ?: '-')),
+            __('ui.plan') => $planName,
+            __('ui.expires_at') => $expiresStr,
+        ];
+        if (filled($tenant->payplus_card_last4)) {
+            $details[__('ui.card_last4_label')] = '•••• ' . $tenant->payplus_card_last4;
+        }
+        if ($cleanReason !== '') {
+            $details[__('ui.cancel_reason_label')] = $cleanReason;
+        }
+        if ($ticketId) {
+            $details[__('ui.support_tickets')] = '#' . $ticketId;
+        }
+
+        foreach (User::where('role', 'super_admin')->get() as $admin) {
+            $notif = Notification::make()
+                ->title($title)
+                ->body($body)
+                ->icon($tone === 'danger' ? 'heroicon-o-x-circle' : 'heroicon-o-exclamation-triangle');
+
+            if ($tone === 'danger') {
+                $notif->danger();
+            } else {
+                $notif->warning();
+            }
+
+            $notif->sendToDatabase($admin);
+
+            try {
+                $webPush->sendToUser($admin, $title, $body, url: '/admin/tenants/' . $tenant->id . '/edit', tag: 'billing-action-' . $tenant->id . '-' . $actionType);
+            } catch (\Throwable) {
+            }
+
+            try {
+                $mailService->sendToAdmin(
+                    admin: $admin,
+                    subject: $title,
+                    body: $body,
+                    badge: $badge,
+                    details: $details,
+                    actionLabel: __('ui.manage_agent'),
+                    actionUrl: '/admin/tenants/' . $tenant->id . '/edit',
+                    tone: $tone,
+                );
+            } catch (\Throwable) {
+            }
+        }
+
+        if ($this->evolution->isAdminConnected()) {
+            $ownerAlertPhone = trim((string) SystemSetting::getValue('admin_owner_alert_phone', '0502311554'));
+            if ($ownerAlertPhone === '') {
+                $ownerAlertPhone = '0502311554';
+            }
+
+            $waLines = [
+                $waHeading,
+                '',
+                "🏢 *סוכנות:* {$tenant->name}",
+                "📞 *טלפון:* {$phone}",
+                "📦 *חבילה:* {$planName}",
+                "📅 *תוקף נוכחי:* {$expiresStr}",
+            ];
+            if (filled($tenant->payplus_card_last4)) {
+                $waLines[] = "💳 *כרטיס:* •••• {$tenant->payplus_card_last4}";
+            }
+            if ($cleanReason !== '') {
+                $waLines[] = "📝 *סיבה / הערה:* {$cleanReason}";
+            }
+            if ($ticketId) {
+                $waLines[] = "🎫 *קריאת שירות:* #{$ticketId}";
+            }
+            $waLines[] = '';
+            $waLines[] = '🔗 לניהול הסוכנות:';
+            $waLines[] = $adminUrl;
+
+            try {
+                $this->evolution->sendAdminText($ownerAlertPhone, implode("\n", $waLines));
+            } catch (\Throwable) {
+            }
+        }
+    }
+
+    /**
      * Build the localized 24h inactive follow-up WhatsApp message.
      */
     public function buildInactive24hMessage(Tenant $tenant, ?User $owner = null): string

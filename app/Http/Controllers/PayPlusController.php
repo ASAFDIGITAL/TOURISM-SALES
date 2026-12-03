@@ -4,7 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Coupon;
 use App\Models\Plan;
+use App\Models\SupportMessage;
+use App\Models\SupportTicket;
+use App\Services\AdminTenantAutomationService;
 use App\Services\PayPlusService;
+use App\Services\SupportTicketService;
 use Filament\Notifications\Notification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,9 +38,14 @@ class PayPlusController extends Controller
         $result = $payPlus->createRecurringPaymentLink($tenant, $plan, $cycle, $extraSeats, $coupon);
 
         if (! ($result['ok'] ?? false) || empty($result['payment_url'])) {
+            $body = (string) ($result['error'] ?? __('ui.payplus_not_configured'));
+            if ($user->isSuperAdmin() && filled($result['debug_error'] ?? null)) {
+                $body .= ' [' . $result['debug_error'] . ']';
+            }
+
             Notification::make()
                 ->title(__('ui.payplus_checkout_unavailable_title'))
-                ->body((string) ($result['error'] ?? __('ui.payplus_not_configured')))
+                ->body($body)
                 ->warning()
                 ->send();
 
@@ -44,6 +53,62 @@ class PayPlusController extends Controller
         }
 
         return redirect()->away($result['payment_url']);
+    }
+
+    public function updateCard(Request $request, PayPlusService $payPlus): RedirectResponse
+    {
+        $user = $request->user();
+        $tenant = $user?->getActiveTenant();
+
+        abort_unless($user && $tenant && $user->isAgencyOwner(), 403);
+
+        if ($payPlus->canManageRecurringDirectly($tenant)) {
+            $result = $payPlus->createUpdateCardLink($tenant);
+
+            if (($result['ok'] ?? false) && ($result['mode'] ?? '') === 'redirect' && filled($result['payment_url'] ?? null)) {
+                return redirect()->away((string) $result['payment_url']);
+            }
+
+            if (($result['ok'] ?? false) && ($result['mode'] ?? '') === 'emailed') {
+                Notification::make()
+                    ->title(__('ui.update_card_emailed_title'))
+                    ->body(__('ui.update_card_emailed_body'))
+                    ->success()
+                    ->send();
+
+                return redirect('/agent/billing-and-invoices');
+            }
+        }
+
+        // Graceful fallback: open urgent billing support ticket + immediately notify platform owner
+        $ticket = app(SupportTicketService::class)->createTicket(
+            tenant: $tenant,
+            creator: $user,
+            subject: __('ui.update_card_ticket_subject'),
+            body: __('ui.update_card_ticket_body', [
+                'agency' => $tenant->name,
+                'plan' => $tenant->plan?->getLocalizedName() ?? '-',
+                'last4' => $tenant->payplus_card_last4 ? ('•••• ' . $tenant->payplus_card_last4) : '-',
+            ]),
+            category: SupportTicket::CATEGORY_BILLING,
+            priority: SupportTicket::PRIORITY_URGENT,
+            senderType: SupportMessage::SENDER_AGENT,
+        );
+
+        app(AdminTenantAutomationService::class)->notifyAdminsBillingAction(
+            tenant: $tenant,
+            actionType: 'card_update_request',
+            actor: $user,
+            ticketId: $ticket->id,
+        );
+
+        Notification::make()
+            ->title(__('ui.update_card_request_sent_title'))
+            ->body(__('ui.update_card_request_sent_body'))
+            ->success()
+            ->send();
+
+        return redirect('/agent/billing-and-invoices');
     }
 
     public function webhook(Request $request, PayPlusService $payPlus): JsonResponse

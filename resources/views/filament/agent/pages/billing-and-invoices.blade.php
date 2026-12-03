@@ -36,12 +36,26 @@
 
                 <div style="padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.04); border: 1px solid rgba(148, 163, 184, 0.25);">
                     <div style="font-size: 0.76rem; color: #64748b; font-weight: 600;">{{ __('ui.payplus_standing_order') }}</div>
-                    <div style="font-size: 0.95rem; font-weight: 800; margin-top: 4px; color: {{ $tenant?->hasActivePayPlusStandingOrder() ? '#10b981' : '#d97706' }};">
+                    @php
+                        $ppStatus = $tenant?->payplus_status;
+                        $statusColor = match (true) {
+                            $tenant?->hasActivePayPlusStandingOrder() => '#10b981',
+                            $ppStatus === 'past_due' || $ppStatus === 'cancelled' => '#ef4444',
+                            default => '#d97706',
+                        };
+                    @endphp
+                    <div style="font-size: 0.95rem; font-weight: 800; margin-top: 4px; color: {{ $statusColor }};">
                         @if ($tenant?->hasActivePayPlusStandingOrder())
                             ✓ {{ __('ui.payplus_active_standing_order') }}
                             @if ($tenant->payplus_card_last4)
                                 (•••• {{ $tenant->payplus_card_last4 }})
                             @endif
+                        @elseif ($ppStatus === 'cancel_requested')
+                            ⏳ {{ __('ui.payplus_status_cancel_requested') }}
+                        @elseif ($ppStatus === 'cancelled')
+                            ✕ {{ __('ui.payplus_status_cancelled') }}
+                        @elseif ($ppStatus === 'past_due')
+                            ⚠ {{ __('ui.payplus_status_past_due') }}
                         @elseif ($tenant?->isLifetime())
                             ∞ {{ __('ui.subscription_lifetime_short') }}
                         @elseif ($tenant?->isOnTrial())
@@ -59,6 +73,62 @@
                     </div>
                 </div>
             </div>
+
+            @php
+                $canShowManageBar = $tenant && ! $tenant->isLifetime() && (
+                    $tenant->hasActivePayPlusStandingOrder()
+                    || in_array($tenant->payplus_status, ['past_due', 'cancel_requested', 'cancelled'], true)
+                    || (! $tenant->isOnTrial() && $tenant->expires_at)
+                );
+                $canUpdateCard = $tenant && ! $tenant->isLifetime() && (
+                    $tenant->hasActivePayPlusStandingOrder()
+                    || $tenant->payplus_status === 'past_due'
+                    || ! $tenant->isOnTrial()
+                );
+                $canRequestStop = $tenant && ! $tenant->isLifetime()
+                    && ! in_array($tenant->payplus_status, ['cancelled', 'cancel_requested'], true)
+                    && ($tenant->hasActivePayPlusStandingOrder() || ! $tenant->isOnTrial());
+            @endphp
+
+            @if ($canShowManageBar)
+                <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.22); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                    <div style="font-size: 0.82rem; color: #64748b; font-weight: 600;">
+                        @if ($tenant->payplus_status === 'cancel_requested')
+                            <span style="color: #d97706; font-weight: 700;">⏳ {{ __('ui.sub_cancel_requested_banner') }}</span>
+                        @elseif ($tenant->payplus_status === 'cancelled')
+                            <span style="color: #64748b; font-weight: 700;">
+                                ✓ {{ __('ui.sub_cancelled_banner', ['date' => $tenant->expires_at ? \Carbon\Carbon::parse($tenant->expires_at)->format('d/m/Y') : '-']) }}
+                            </span>
+                        @else
+                            {{ __('ui.manage_subscription_hint') }}
+                        @endif
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        @if ($canUpdateCard)
+                            <form method="POST" action="{{ route('payplus.update-card') }}" style="margin: 0;">
+                                @csrf
+                                <button
+                                    type="submit"
+                                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); color: #b45309; font-size: 0.82rem; font-weight: 800; cursor: pointer;"
+                                >
+                                    💳 {{ __('ui.update_payment_method_btn') }}
+                                </button>
+                            </form>
+                        @endif
+
+                        @if ($canRequestStop)
+                            <button
+                                type="button"
+                                wire:click="openCancelModal"
+                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.09); color: #dc2626; font-size: 0.82rem; font-weight: 800; cursor: pointer;"
+                            >
+                                ⏸ {{ __('ui.stop_or_cancel_subscription_btn') }}
+                            </button>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </x-filament::section>
 
         {{-- Choose Plan & Activate Subscription --}}
@@ -332,4 +402,82 @@
             @endif
         </x-filament::section>
     </div>
+
+    {{-- Stop / Request Cancellation Modal --}}
+    @if ($showCancelModal)
+        <div
+            style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px);"
+            wire:keydown.escape.window="closeCancelModal"
+        >
+            <div
+                class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+                style="width: 100%; max-width: 500px; border-radius: 18px; padding: 22px 24px; border: 1px solid rgba(148, 163, 184, 0.3); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.45);"
+            >
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
+                    <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800;">
+                        ⏸ {{ __('ui.cancel_sub_modal_title') }}
+                    </h3>
+                    <button
+                        type="button"
+                        wire:click="closeCancelModal"
+                        style="border: none; background: transparent; color: #94a3b8; font-size: 1.2rem; cursor: pointer; line-height: 1;"
+                    >✕</button>
+                </div>
+
+                <p style="margin: 0 0 14px; font-size: 0.85rem; color: #64748b; line-height: 1.55;">
+                    {{ __('ui.cancel_sub_modal_desc', ['date' => $tenant?->expires_at ? \Carbon\Carbon::parse($tenant->expires_at)->format('d/m/Y') : '-']) }}
+                </p>
+
+                @if ($canManageRecurringDirectly)
+                    <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+                        <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{ $cancelMode === 'stop_now' ? '#ef4444' : 'rgba(148, 163, 184, 0.35)' }}; cursor: pointer;">
+                            <input type="radio" wire:model.live="cancelMode" value="stop_now" style="margin-top: 3px;">
+                            <div>
+                                <div style="font-size: 0.86rem; font-weight: 800;">{{ __('ui.cancel_mode_stop_now_title') }}</div>
+                                <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">{{ __('ui.cancel_mode_stop_now_desc') }}</div>
+                            </div>
+                        </label>
+                        <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid {{ $cancelMode === 'request' ? '#f59e0b' : 'rgba(148, 163, 184, 0.35)' }}; cursor: pointer;">
+                            <input type="radio" wire:model.live="cancelMode" value="request" style="margin-top: 3px;">
+                            <div>
+                                <div style="font-size: 0.86rem; font-weight: 800;">{{ __('ui.cancel_mode_request_title') }}</div>
+                                <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">{{ __('ui.cancel_mode_request_desc') }}</div>
+                            </div>
+                        </label>
+                    </div>
+                @endif
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 6px;">
+                        {{ __('ui.cancel_reason_label') }}
+                    </label>
+                    <textarea
+                        wire:model="cancelReason"
+                        rows="3"
+                        placeholder="{{ __('ui.cancel_reason_placeholder') }}"
+                        class="ts-support-input"
+                        style="width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem;"
+                    ></textarea>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+                    <button
+                        type="button"
+                        wire:click="closeCancelModal"
+                        style="padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: transparent; color: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer;"
+                    >
+                        {{ __('ui.cancel') }}
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="submitSubscriptionStop"
+                        wire:loading.attr="disabled"
+                        style="padding: 9px 18px; border-radius: 10px; border: none; background: #dc2626; color: #ffffff; font-size: 0.84rem; font-weight: 800; cursor: pointer;"
+                    >
+                        {{ ($canManageRecurringDirectly && $cancelMode === 'stop_now') ? __('ui.confirm_stop_now_btn') : __('ui.confirm_send_cancel_request_btn') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 </x-filament-panels::page>

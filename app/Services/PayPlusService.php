@@ -23,6 +23,48 @@ class PayPlusService
             && filled(config('payplus.payment_page_uid'));
     }
 
+    public function hasTerminalUid(): bool
+    {
+        return filled(config('payplus.terminal_uid'));
+    }
+
+    public function canManageRecurringDirectly(Tenant $tenant): bool
+    {
+        return $this->isConfigured()
+            && $this->hasTerminalUid()
+            && filled($tenant->payplus_recurring_uid)
+            && ! str_starts_with((string) $tenant->payplus_recurring_uid, 'upay:');
+    }
+
+    protected function httpClient(): \Illuminate\Http\Client\PendingRequest
+    {
+        return Http::timeout(15)
+            ->withOptions(['force_ip_resolve' => 'v4'])
+            ->withHeaders([
+                'Content-Type' => 'application/json',
+                'api-key' => (string) config('payplus.api_key'),
+                'secret-key' => (string) config('payplus.secret_key'),
+            ]);
+    }
+
+    protected function extractApiError(mixed $json, string $fallbackBody = ''): string
+    {
+        $candidates = [
+            data_get($json, 'results.description'),
+            data_get($json, 'result.description'),
+            data_get($json, 'message'),
+            data_get($json, 'error'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && trim($candidate) !== '') {
+                return trim($candidate);
+            }
+        }
+
+        return trim($fallbackBody) !== '' ? mb_substr(trim($fallbackBody), 0, 240) : '';
+    }
+
     public function getBaseUrl(): string
     {
         return config('payplus.env') === 'production'
@@ -189,12 +231,7 @@ class PayPlusService
         ];
 
         try {
-            $response = Http::timeout(15)
-                ->withHeaders([
-                    'Content-Type' => 'application/json',
-                    'api-key' => (string) config('payplus.api_key'),
-                    'secret-key' => (string) config('payplus.secret_key'),
-                ])
+            $response = $this->httpClient()
                 ->post($this->getBaseUrl() . '/PaymentPages/generateLink', $payload);
 
             $json = $response->json();
@@ -202,9 +239,11 @@ class PayPlusService
             $pageRequestUid = data_get($json, 'data.page_request_uid');
 
             if (! $response->successful() || blank($paymentLink)) {
+                $debugError = $this->extractApiError($json, $response->body());
                 Log::warning('PayPlus generateLink failed', [
                     'status' => $response->status(),
-                    'body' => $json,
+                    'error' => $debugError,
+                    'body' => $json ?: $response->body(),
                 ]);
 
                 $invoice->update([
@@ -214,7 +253,8 @@ class PayPlusService
 
                 return [
                     'ok' => false,
-                    'error' => (string) (data_get($json, 'results.description') ?: __('ui.payplus_link_error')),
+                    'error' => __('ui.payplus_link_error'),
+                    'debug_error' => $debugError,
                 ];
             }
 
@@ -235,6 +275,161 @@ class PayPlusService
             return [
                 'ok' => false,
                 'error' => __('ui.payplus_link_error'),
+                'debug_error' => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Generate a PayPlus secure credit-card update link for an existing recurring standing order.
+     *
+     * @return array{ok: bool, mode?: 'redirect'|'emailed', payment_url?: string, error?: string, debug_error?: string}
+     */
+    public function createUpdateCardLink(Tenant $tenant): array
+    {
+        if (! $this->canManageRecurringDirectly($tenant)) {
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_direct_manage_unavailable'),
+            ];
+        }
+
+        $recurringUid = trim((string) $tenant->payplus_recurring_uid);
+        $terminalUid = trim((string) config('payplus.terminal_uid'));
+
+        try {
+            $response = $this->httpClient()
+                ->post($this->getBaseUrl() . '/RecurringPayments/CreditCardRenewal/' . urlencode($recurringUid), [
+                    'terminal_uid' => $terminalUid,
+                    'disable_send_email' => true,
+                ]);
+
+            $json = $response->json();
+            $status = strtolower((string) (data_get($json, 'results.status') ?? data_get($json, 'result.status') ?? ''));
+            $isSuccess = $response->successful() && ($status === '' || $status === 'success');
+
+            if (! $isSuccess) {
+                $debugError = $this->extractApiError($json, $response->body());
+                Log::warning('PayPlus CreditCardRenewal failed', [
+                    'tenant_id' => $tenant->id,
+                    'status' => $response->status(),
+                    'error' => $debugError,
+                    'body' => $json ?: $response->body(),
+                ]);
+
+                return [
+                    'ok' => false,
+                    'error' => __('ui.payplus_update_card_error'),
+                    'debug_error' => $debugError,
+                ];
+            }
+
+            $link = (string) (
+                data_get($json, 'data.payment_page_link')
+                ?? data_get($json, 'data.link')
+                ?? data_get($json, 'data.url')
+                ?? data_get($json, 'data.renewal_link')
+                ?? ''
+            );
+
+            if ($link !== '' && str_starts_with($link, 'http')) {
+                return [
+                    'ok' => true,
+                    'mode' => 'redirect',
+                    'payment_url' => $link,
+                ];
+            }
+
+            // Fallback: trigger PayPlus automated card-renewal email if no direct URL was returned
+            $emailResp = $this->httpClient()
+                ->post($this->getBaseUrl() . '/RecurringPayments/CreditCardRenewal/' . urlencode($recurringUid), [
+                    'terminal_uid' => $terminalUid,
+                    'disable_send_email' => false,
+                ]);
+
+            if ($emailResp->successful()) {
+                return [
+                    'ok' => true,
+                    'mode' => 'emailed',
+                ];
+            }
+
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_update_card_error'),
+                'debug_error' => $this->extractApiError($emailResp->json(), $emailResp->body()),
+            ];
+        } catch (\Throwable $e) {
+            Log::error('PayPlus CreditCardRenewal exception: ' . $e->getMessage(), [
+                'tenant_id' => $tenant->id,
+            ]);
+
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_update_card_error'),
+                'debug_error' => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Cancel / stop an active PayPlus recurring standing order immediately via API.
+     * Access remains open until the tenant's paid expires_at date.
+     *
+     * @return array{ok: bool, error?: string, debug_error?: string}
+     */
+    public function cancelRecurringStandingOrder(Tenant $tenant): array
+    {
+        if (! $this->canManageRecurringDirectly($tenant)) {
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_direct_manage_unavailable'),
+            ];
+        }
+
+        $recurringUid = trim((string) $tenant->payplus_recurring_uid);
+        $terminalUid = trim((string) config('payplus.terminal_uid'));
+
+        try {
+            $response = $this->httpClient()
+                ->post($this->getBaseUrl() . '/RecurringPayments/DeleteRecurring/' . urlencode($recurringUid), [
+                    'terminal_uid' => $terminalUid,
+                ]);
+
+            $json = $response->json();
+            $status = strtolower((string) (data_get($json, 'results.status') ?? data_get($json, 'result.status') ?? ''));
+            $isSuccess = $response->successful() && ($status === '' || $status === 'success');
+
+            if (! $isSuccess) {
+                $debugError = $this->extractApiError($json, $response->body());
+                Log::warning('PayPlus DeleteRecurring failed', [
+                    'tenant_id' => $tenant->id,
+                    'status' => $response->status(),
+                    'error' => $debugError,
+                    'body' => $json ?: $response->body(),
+                ]);
+
+                return [
+                    'ok' => false,
+                    'error' => __('ui.payplus_cancel_error'),
+                    'debug_error' => $debugError,
+                ];
+            }
+
+            $tenant->update([
+                'payplus_status' => 'cancelled',
+            ]);
+
+            return ['ok' => true];
+        } catch (\Throwable $e) {
+            Log::error('PayPlus DeleteRecurring exception: ' . $e->getMessage(), [
+                'tenant_id' => $tenant->id,
+            ]);
+
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_cancel_error'),
+                'debug_error' => $e->getMessage(),
             ];
         }
     }

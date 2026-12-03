@@ -236,4 +236,110 @@ class PayPlusAndGoogleAuthTest extends TestCase
 
         $this->assertSame(1, Tenant::where('email', 'dana.google@agency.test')->count());
     }
+
+    public function test_agent_self_service_update_card_direct_and_fallback_and_cancel_flows(): void
+    {
+        config()->set('payplus.env', 'sandbox');
+        config()->set('payplus.api_key', 'test-api-key');
+        config()->set('payplus.secret_key', 'test-secret-key');
+        config()->set('payplus.payment_page_uid', 'page-uid-123');
+        config()->set('payplus.terminal_uid', 'term-uid-777');
+
+        $admin = User::create([
+            'name' => 'Admin Boss',
+            'email' => 'admin-billing@payplus.test',
+            'password' => Hash::make('password123'),
+            'role' => 'super_admin',
+        ]);
+
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $tenant = Tenant::create([
+            'name' => 'Blue Sky Tours',
+            'email' => 'bluesky@tours.test',
+            'phone' => '0509988776',
+            'status' => 'active',
+            'is_trial' => false,
+            'expires_at' => now()->addDays(25)->toDateString(),
+            'plan_id' => $pro->id,
+            'payplus_recurring_uid' => 'rec-live-123',
+            'payplus_status' => 'active',
+            'payplus_card_last4' => '4580',
+            'currency' => 'ILS',
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'Blue Owner',
+            'email' => 'owner@bluesky.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $tenant->id,
+        ]);
+
+        // 1. Direct PayPlus CreditCardRenewal redirect when terminal_uid is configured
+        Http::fake([
+            'restapidev.payplus.co.il/api/v1.0/RecurringPayments/CreditCardRenewal/rec-live-123' => Http::response([
+                'result' => ['code' => 0, 'status' => 'success'],
+                'data' => [
+                    'payment_page_link' => 'https://payments.payplus.co.il/update-card/abc123',
+                ],
+            ], 200),
+            'restapidev.payplus.co.il/api/v1.0/RecurringPayments/DeleteRecurring/rec-live-123' => Http::response([
+                'result' => ['code' => 0, 'status' => 'success'],
+                'data' => ['recurring_payment_uid' => 'rec-live-123'],
+            ], 200),
+            'restapidev.payplus.co.il/api/v1.0/PaymentPages/generateLink' => Http::response([
+                'message' => 'API_KEY / SECRET_KEY ARE NOT ALLOWED FROM THIS IP (1.2.3.4)',
+            ], 403),
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('payplus.update-card'))
+            ->assertRedirect('https://payments.payplus.co.il/update-card/abc123');
+
+        // 2. PayPlus 403 IP rejection surfaces debug_error cleanly while keeping user-facing error safe
+        $payPlus = app(PayPlusService::class);
+        $ipRejected = $payPlus->createRecurringPaymentLink($tenant, $pro, 'monthly', 0);
+        $this->assertFalse($ipRejected['ok']);
+        $this->assertStringContainsString('1.2.3.4', (string) ($ipRejected['debug_error'] ?? ''));
+
+        // 3. Direct stop via Livewire BillingAndInvoices modal cancels standing order + opens ticket + notifies admin
+        \Livewire\Livewire::actingAs($owner)
+            ->test(\App\Filament\Agent\Pages\BillingAndInvoices::class)
+            ->call('openCancelModal')
+            ->assertSet('showCancelModal', true)
+            ->assertSet('cancelMode', 'stop_now')
+            ->set('cancelReason', 'עוצר זמנית את העונה')
+            ->call('submitSubscriptionStop')
+            ->assertSet('showCancelModal', false);
+
+        $tenant->refresh();
+        $this->assertSame('cancelled', $tenant->payplus_status);
+        $this->assertGreaterThanOrEqual(1, \App\Models\SupportTicket::where('tenant_id', $tenant->id)->count());
+        $this->assertGreaterThanOrEqual(1, $admin->notifications()->count());
+
+        // 4. Fallback cancel request mode (when terminal_uid is not set) marks cancel_requested + creates urgent ticket
+        config()->set('payplus.terminal_uid', null);
+        $tenant->update(['payplus_status' => 'active']);
+
+        \Livewire\Livewire::actingAs($owner)
+            ->test(\App\Filament\Agent\Pages\BillingAndInvoices::class)
+            ->call('openCancelModal')
+            ->assertSet('cancelMode', 'request')
+            ->set('cancelReason', 'רוצה לעבור לחבילה קטנה יותר')
+            ->call('submitSubscriptionStop');
+
+        $tenant->refresh();
+        $this->assertSame('cancel_requested', $tenant->payplus_status);
+
+        // 5. Fallback card update request (without terminal_uid) creates urgent billing ticket instead of crashing
+        $ticketsBefore = \App\Models\SupportTicket::where('tenant_id', $tenant->id)->count();
+        $this->actingAs($owner)
+            ->post(route('payplus.update-card'))
+            ->assertRedirect('/agent/billing-and-invoices');
+        $this->assertSame($ticketsBefore + 1, \App\Models\SupportTicket::where('tenant_id', $tenant->id)->count());
+    }
 }

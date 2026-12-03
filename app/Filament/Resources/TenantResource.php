@@ -419,6 +419,14 @@ class TenantResource extends Resource
                         'suspended' => __('ui.suspended'),
                         'closed' => __('ui.closed'),
                     ]),
+                Tables\Filters\SelectFilter::make('payplus_status')
+                    ->label(__('ui.admin_billing_status_filter'))
+                    ->options([
+                        'active' => __('ui.payplus_active_standing_order'),
+                        'cancel_requested' => __('ui.payplus_status_cancel_requested'),
+                        'cancelled' => __('ui.payplus_status_cancelled'),
+                        'past_due' => __('ui.payplus_status_past_due'),
+                    ]),
                 Tables\Filters\SelectFilter::make('wa_connection')
                     ->label(__('ui.wa_status_col'))
                     ->options([
@@ -535,6 +543,36 @@ class TenantResource extends Resource
                         ],
                     ])),
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('stop_standing_order')
+                    ->label(__('ui.admin_stop_standing_order_btn'))
+                    ->icon('heroicon-o-stop-circle')
+                    ->color('danger')
+                    ->visible(fn (Tenant $record): bool => $record->hasActivePayPlusStandingOrder() || $record->payplus_status === 'cancel_requested')
+                    ->requiresConfirmation()
+                    ->modalHeading(__('ui.admin_stop_standing_order_btn'))
+                    ->modalDescription(fn (Tenant $record): string => __('ui.admin_stop_standing_order_confirm', ['tenant' => $record->name]))
+                    ->action(function (Tenant $record): void {
+                        $payPlus = app(\App\Services\PayPlusService::class);
+                        if ($payPlus->canManageRecurringDirectly($record)) {
+                            $res = $payPlus->cancelRecurringStandingOrder($record);
+                            if (! ($res['ok'] ?? false)) {
+                                \Filament\Notifications\Notification::make()
+                                    ->danger()
+                                    ->title(__('ui.payplus_cancel_error'))
+                                    ->body((string) ($res['debug_error'] ?? $res['error'] ?? ''))
+                                    ->send();
+
+                                return;
+                            }
+                        } else {
+                            $record->update(['payplus_status' => 'cancelled']);
+                        }
+
+                        \Filament\Notifications\Notification::make()
+                            ->success()
+                            ->title(__('ui.admin_stop_standing_order_done'))
+                            ->send();
+                    }),
                 Tables\Actions\Action::make('increase_quota')
                     ->label(__('ui.increase_quota_action'))
                     ->icon('heroicon-o-plus-circle')
