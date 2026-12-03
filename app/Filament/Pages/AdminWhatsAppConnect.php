@@ -29,6 +29,12 @@ class AdminWhatsAppConnect extends Page
 
     public bool $autoWelcomeSignup = true;
 
+    public bool $autoInactive24h = true;
+
+    public bool $autoNotifyOwnerSignup = true;
+
+    public string $ownerAlertPhone = '0502311554';
+
     public bool $autoPaymentFailed = true;
 
     public bool $autoQuotaReached = true;
@@ -54,6 +60,9 @@ class AdminWhatsAppConnect extends Page
     {
         $this->testPhone = (string) (Auth::user()?->phone ?? '');
         $this->autoWelcomeSignup = SystemSetting::getBool('admin_auto_welcome_signup_enabled', true);
+        $this->autoInactive24h = SystemSetting::getBool('admin_auto_inactive_24h_enabled', true);
+        $this->autoNotifyOwnerSignup = SystemSetting::getBool('admin_auto_notify_owner_signup_enabled', true);
+        $this->ownerAlertPhone = (string) SystemSetting::getValue('admin_owner_alert_phone', '0502311554');
         $this->autoPaymentFailed = SystemSetting::getBool('admin_auto_payment_failed_enabled', true);
         $this->autoQuotaReached = SystemSetting::getBool('admin_auto_quota_reached_enabled', true);
         $this->autoSubscriptionCancelled = SystemSetting::getBool('admin_auto_subscription_cancelled_enabled', true);
@@ -166,6 +175,9 @@ class AdminWhatsAppConnect extends Page
     public function saveAutomationSettings(): void
     {
         SystemSetting::setValue('admin_auto_welcome_signup_enabled', $this->autoWelcomeSignup ? '1' : '0');
+        SystemSetting::setValue('admin_auto_inactive_24h_enabled', $this->autoInactive24h ? '1' : '0');
+        SystemSetting::setValue('admin_auto_notify_owner_signup_enabled', $this->autoNotifyOwnerSignup ? '1' : '0');
+        SystemSetting::setValue('admin_owner_alert_phone', trim($this->ownerAlertPhone) !== '' ? trim($this->ownerAlertPhone) : '0502311554');
         SystemSetting::setValue('admin_auto_payment_failed_enabled', $this->autoPaymentFailed ? '1' : '0');
         SystemSetting::setValue('admin_auto_quota_reached_enabled', $this->autoQuotaReached ? '1' : '0');
         SystemSetting::setValue('admin_auto_subscription_cancelled_enabled', $this->autoSubscriptionCancelled ? '1' : '0');

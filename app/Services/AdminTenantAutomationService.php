@@ -148,6 +148,184 @@ class AdminTenantAutomationService
     }
 
     /**
+     * Immediately notify the platform owner via WhatsApp (default 0502311554)
+     * whenever a new agency registers via Email or Google.
+     *
+     * @return array{success: bool, skipped?: bool, error?: ?string}
+     */
+    public function notifyOwnerNewAgencySignup(Tenant $tenant, ?User $owner = null, string $source = 'email'): array
+    {
+        if (! SystemSetting::getBool('admin_auto_notify_owner_signup_enabled', true)) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        if (! $this->evolution->isAdminConnected()) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        $ownerAlertPhone = trim((string) SystemSetting::getValue('admin_owner_alert_phone', '0502311554'));
+        if ($ownerAlertPhone === '') {
+            $ownerAlertPhone = '0502311554';
+        }
+
+        $planName = $tenant->plan?->getLocalizedName('he') ?? 'Pro';
+        $langLabel = match ($tenant->language) {
+            'ar' => 'ערבית (AR)',
+            'en' => 'אנגלית (EN)',
+            default => 'עברית (HE)',
+        };
+        $sourceLabel = $source === 'google' ? 'Google' : 'אימייל (OTP)';
+        $phone = $this->resolveAgencyPhone($tenant, $owner) ?: '-';
+        $ownerName = trim((string) ($tenant->owner_name ?: $owner?->name ?: '-'));
+        $adminUrl = rtrim((string) config('app.url', 'https://tourism.asafdigital.com'), '/') . '/admin/tenants/' . $tenant->id . '/edit';
+
+        $lines = [
+            '🎉 *סוכנות חדשה נרשמה ל־TOURISM-SALES!*',
+            '',
+            "🏢 *סוכנות:* {$tenant->name}",
+            "👤 *שם:* {$ownerName}",
+            "📞 *טלפון:* {$phone}",
+            '📧 *אימייל:* ' . ($tenant->email ?: ($owner?->email ?: '-')),
+        ];
+        if (filled($tenant->address)) {
+            $lines[] = "📍 *כתובת:* {$tenant->address}";
+        }
+        if (filled($tenant->business_id)) {
+            $lines[] = "🪪 *ת.ז / ח.פ:* {$tenant->business_id}";
+        }
+        $lines[] = "📦 *חבילה:* {$planName}";
+        $lines[] = "🌐 *שפה:* {$langLabel}";
+        $lines[] = "🔑 *מקור הרשמה:* {$sourceLabel}";
+        $lines[] = '';
+        $lines[] = '🔗 לניהול הסוכנות:';
+        $lines[] = $adminUrl;
+
+        $res = $this->evolution->sendAdminText($ownerAlertPhone, implode("\n", $lines));
+
+        return [
+            'success' => (bool) ($res['success'] ?? false),
+            'error' => $res['error'] ?? null,
+        ];
+    }
+
+    /**
+     * Build the localized 24h inactive follow-up WhatsApp message.
+     */
+    public function buildInactive24hMessage(Tenant $tenant, ?User $owner = null): string
+    {
+        $locale = $this->resolveTenantLocale($tenant, $owner);
+        $ownerName = trim((string) ($tenant->owner_name ?: $owner?->name ?: $tenant->name));
+        $agencyName = trim((string) ($tenant->name ?: $ownerName));
+        $loginUrl = rtrim((string) config('app.url', 'https://tourism.asafdigital.com'), '/') . '/agent/login';
+
+        $originalLocale = App::getLocale();
+        App::setLocale($locale);
+
+        try {
+            return __('ui.auto_inactive_24h_wa_message', [
+                'owner' => $ownerName,
+                'agency' => $agencyName,
+                'url' => $loginUrl,
+            ]);
+        } finally {
+            App::setLocale($originalLocale);
+        }
+    }
+
+    /**
+     * Send a 24h inactive follow-up WhatsApp to a newly registered agency that has not logged in/been active for 24h.
+     *
+     * @return array{success: bool, skipped?: bool, error?: ?string}
+     */
+    public function sendInactive24hFollowUp(Tenant $tenant): array
+    {
+        if (! SystemSetting::getBool('admin_auto_inactive_24h_enabled', true)) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        if ($tenant->inactive_24h_whatsapp_sent_at !== null) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        if (! $this->evolution->isAdminConnected()) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        $phone = $this->resolveAgencyPhone($tenant);
+        if (! $phone) {
+            return ['success' => false, 'skipped' => true, 'error' => null];
+        }
+
+        $message = $this->buildInactive24hMessage($tenant);
+        $res = $this->evolution->sendAdminText($phone, $message);
+
+        if ($res['success'] ?? false) {
+            $tenant->forceFill(['inactive_24h_whatsapp_sent_at' => now()])->saveQuietly();
+
+            return ['success' => true, 'error' => null];
+        }
+
+        return ['success' => false, 'error' => $res['error'] ?? null];
+    }
+
+    /**
+     * Scan newly registered agencies (24h to 7d old) that have been inactive for >= 24h and send them a follow-up WhatsApp.
+     *
+     * @return array{checked: int, sent: int, failed: int}
+     */
+    public function processInactive24hFollowUps(): array
+    {
+        if (! SystemSetting::getBool('admin_auto_inactive_24h_enabled', true) || ! $this->evolution->isAdminConnected()) {
+            return ['checked' => 0, 'sent' => 0, 'failed' => 0];
+        }
+
+        $cutoff = now()->subHours(24);
+        $windowStart = now()->subDays(7);
+
+        $candidates = Tenant::query()
+            ->where('status', 'active')
+            ->whereNull('inactive_24h_whatsapp_sent_at')
+            ->where('created_at', '<=', $cutoff)
+            ->where('created_at', '>=', $windowStart)
+            ->where(function ($q) use ($cutoff) {
+                $q->whereNull('last_activity_at')
+                    ->orWhere('last_activity_at', '<=', $cutoff);
+            })
+            ->get();
+
+        $checked = 0;
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($candidates as $tenant) {
+            $checked++;
+
+            // Double-check no agent user in this tenant was seen/logged in within the last 24h
+            $recentlySeen = User::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('role', 'agent')
+                ->where(function ($q) use ($cutoff) {
+                    $q->where('last_seen_at', '>', $cutoff)
+                        ->orWhere('last_login_at', '>', $cutoff);
+                })
+                ->exists();
+
+            if ($recentlySeen) {
+                continue;
+            }
+
+            $res = $this->sendInactive24hFollowUp($tenant);
+            if ($res['success'] ?? false) {
+                $sent++;
+            } elseif (empty($res['skipped'])) {
+                $failed++;
+            }
+        }
+
+        return ['checked' => $checked, 'sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
      * Automatically alert an agency (WhatsApp from Admin + Branded Email + In-App Bell)
      * when a PayPlus recurring/card charge fails.
      */

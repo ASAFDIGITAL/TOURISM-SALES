@@ -1493,4 +1493,10 @@ return [
     'welcome_wa_filter_label' => 'Welcome WhatsApp',
     'welcome_wa_filter_pending' => 'Not Sent Yet',
     'welcome_wa_filter_sent' => 'Sent ✓',
+    'admin_auto_inactive_24h_title' => 'Auto Follow-Up if Inactive 24h After Signup',
+    'admin_auto_inactive_24h_desc' => 'Automatically sends a friendly WhatsApp check-in (in their signup language) if a newly registered agency has not logged in within 24 hours.',
+    'admin_auto_owner_signup_title' => 'Instant WhatsApp Alert to Me on Every New Agency Signup',
+    'admin_auto_owner_signup_desc' => 'Sends a WhatsApp message directly to your phone number with the new agency details the moment they register.',
+    'admin_owner_alert_phone_label' => 'Your WhatsApp Number for New Signup Alerts',
+    'auto_inactive_24h_wa_message' => "Hi :owner! 👋\n\nWe noticed you registered *:agency* on *TOURISM-SALES* 24 hours ago and haven't had a chance to jump into your workspace yet ✈️\n\nYour free trial is already active and waiting for you!\n💡 If anything was unclear or you'd like a free 10-minute setup call to add your logo and first trip — *just reply to this message* and we'll help right away 🙌\n\n🔗 Sign in directly:\n:url\n\nThe TOURISM-SALES Team 💼✨",
 ];

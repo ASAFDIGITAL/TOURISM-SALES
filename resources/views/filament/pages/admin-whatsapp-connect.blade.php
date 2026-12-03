@@ -228,6 +228,38 @@
                     <label class="awa-toggle-row cursor-pointer">
                         <div>
                             <div class="text-sm font-bold text-slate-900 dark:text-white">
+                                ⏰ {{ __('ui.admin_auto_inactive_24h_title') }}
+                            </div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                {{ __('ui.admin_auto_inactive_24h_desc') }}
+                            </div>
+                        </div>
+                        <input type="checkbox" wire:model="autoInactive24h" class="h-5 w-5 rounded border-slate-300 text-amber-500 focus:ring-amber-500" />
+                    </label>
+
+                    <div class="awa-toggle-row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                        <label class="flex items-center justify-between gap-3 cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900 dark:text-white">
+                                    🔔 {{ __('ui.admin_auto_owner_signup_title') }}
+                                </div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    {{ __('ui.admin_auto_owner_signup_desc') }}
+                                </div>
+                            </div>
+                            <input type="checkbox" wire:model="autoNotifyOwnerSignup" class="h-5 w-5 rounded border-slate-300 text-amber-500 focus:ring-amber-500" />
+                        </label>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                {{ __('ui.admin_owner_alert_phone_label') }}
+                            </label>
+                            <input type="tel" wire:model="ownerAlertPhone" dir="ltr" class="awa-input" placeholder="0502311554" />
+                        </div>
+                    </div>
+
+                    <label class="awa-toggle-row cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">
                                 💳 {{ __('ui.admin_auto_payment_failed_title') }}
                             </div>
                             <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

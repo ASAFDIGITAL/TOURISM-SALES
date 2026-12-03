@@ -749,4 +749,89 @@ class WhatsAppAutomationAndCampaignsTest extends TestCase
         $this->assertStringContainsString('תודה שנרשמת', $sentPayloads[1]['text']);
         $this->assertStringContainsString('הדרכה', $sentPayloads[1]['text']);
     }
+
+    public function test_owner_receives_whatsapp_on_new_signup_and_inactive_24h_command_follows_up(): void
+    {
+        [, $pro] = $this->seedPlans();
+
+        SystemSetting::setValue('admin_whatsapp_instance', 'admin_main_1');
+        SystemSetting::setValue('admin_whatsapp_status', 'connected');
+        SystemSetting::setValue('admin_whatsapp_phone', '972502311554');
+        SystemSetting::setValue('admin_auto_notify_owner_signup_enabled', '1');
+        SystemSetting::setValue('admin_owner_alert_phone', '0502311554');
+        SystemSetting::setValue('admin_auto_inactive_24h_enabled', '1');
+
+        $sent = [];
+        Http::fake([
+            'https://wa.asafdigital.com/message/sendText/admin_main_1' => function ($request) use (&$sent) {
+                $sent[] = $request->data();
+
+                return Http::response(['key' => ['id' => 'wa-alert-' . count($sent)]], 201);
+            },
+        ]);
+
+        // 1. Owner WhatsApp alert on new agency signup goes to 972502311554
+        $newTenant = Tenant::create([
+            'name' => 'נופש פלוס',
+            'owner_name' => 'אבי כהן',
+            'email' => 'avi@nofesh.test',
+            'phone' => '054-7778899',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'language' => 'he',
+            'currency' => 'ILS',
+        ]);
+
+        $automation = app(\App\Services\AdminTenantAutomationService::class);
+        $ownerRes = $automation->notifyOwnerNewAgencySignup($newTenant, null, 'google');
+        $this->assertTrue($ownerRes['success']);
+        $this->assertCount(1, $sent);
+        $this->assertSame('972502311554', $sent[0]['number']);
+        $this->assertStringContainsString('סוכנות חדשה נרשמה', $sent[0]['text']);
+        $this->assertStringContainsString('נופש פלוס', $sent[0]['text']);
+        $this->assertStringContainsString('054-7778899', $sent[0]['text']);
+
+        // 2. Inactive 24h command:
+        //    a) Registered 26h ago, never logged in -> SHOULD receive follow-up in Arabic
+        $inactiveTenant = Tenant::create([
+            'name' => 'سفريات الشمس',
+            'owner_name' => 'سامي',
+            'email' => 'sami@sun.test',
+            'phone' => '050-3334455',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'language' => 'ar',
+            'currency' => 'ILS',
+        ]);
+        \Illuminate\Support\Facades\DB::table('tenants')
+            ->where('id', $inactiveTenant->id)
+            ->update(['created_at' => now()->subHours(26), 'last_activity_at' => null]);
+
+        //    b) Registered 26h ago, BUT active 2 hours ago -> MUST be skipped
+        $activeTenant = Tenant::create([
+            'name' => 'אקטיב טורס',
+            'owner_name' => 'רותי',
+            'email' => 'ruti@active.test',
+            'phone' => '050-6667788',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'language' => 'he',
+            'currency' => 'ILS',
+        ]);
+        \Illuminate\Support\Facades\DB::table('tenants')
+            ->where('id', $activeTenant->id)
+            ->update(['created_at' => now()->subHours(26), 'last_activity_at' => now()->subHours(2)]);
+
+        $this->artisan('app:send-inactive-24h-whatsapp')->assertSuccessful();
+
+        $this->assertCount(2, $sent);
+        $this->assertSame('972503334455', $sent[1]['number']);
+        $this->assertStringContainsString('24 ساعة', $sent[1]['text']);
+        $this->assertNotNull($inactiveTenant->fresh()->inactive_24h_whatsapp_sent_at);
+        $this->assertNull($activeTenant->fresh()->inactive_24h_whatsapp_sent_at);
+
+        // Running again does not double-send
+        $this->artisan('app:send-inactive-24h-whatsapp')->assertSuccessful();
+        $this->assertCount(2, $sent);
+    }
 }

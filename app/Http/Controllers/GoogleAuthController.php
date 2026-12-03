@@ -320,7 +320,9 @@ class GoogleAuthController extends Controller
         }
 
         try {
-            app(\App\Services\AdminTenantAutomationService::class)->sendWelcomeWhatsApp($tenant, $user);
+            $automation = app(\App\Services\AdminTenantAutomationService::class);
+            $automation->sendWelcomeWhatsApp($tenant, $user);
+            $automation->notifyOwnerNewAgencySignup($tenant, $user, 'google');
         } catch (\Throwable) {
         }
 
