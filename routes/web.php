@@ -21,7 +21,7 @@ Route::post('/webhooks/leads/{token}', [\App\Http\Controllers\LeadWebhookControl
     ->name('webhooks.leads.ingest');
 
 // Public Marketing Landing Page, Self-Registration & Legal Pages
-Route::middleware([SetLocaleMiddleware::class])->group(function () {
+Route::middleware([SetLocaleMiddleware::class, \App\Http\Middleware\TrackSiteVisit::class])->group(function () {
     Route::get('/', [LandingController::class, 'index'])->name('landing');
     Route::get('/register', [AgencyRegistrationController::class, 'show'])->name('register.show');
     Route::post('/register', [AgencyRegistrationController::class, 'store'])

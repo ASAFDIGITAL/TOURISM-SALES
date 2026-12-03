@@ -2,11 +2,14 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Pages\TrafficAnalytics;
 use App\Filament\Resources\SupportTicketResource;
+use App\Models\SiteVisit;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Schema;
 
 class AdminOverview extends BaseWidget
 {
@@ -66,7 +69,29 @@ class AdminOverview extends BaseWidget
         $openTickets = SupportTicket::where('status', '!=', SupportTicket::STATUS_CLOSED)->count();
         $unreadTickets = (int) SupportTicket::sum('admin_unread_count');
 
+        $todayUniqueVisitors = 0;
+        $todayTotalViews = 0;
+        $todayMetaVisitors = 0;
+        if (Schema::hasTable('site_visits')) {
+            $todayDate = now()->toDateString();
+            $todayUniqueVisitors = SiteVisit::where('visited_date', $todayDate)->distinct('visitor_hash')->count('visitor_hash');
+            $todayTotalViews = SiteVisit::where('visited_date', $todayDate)->count();
+            $todayMetaVisitors = SiteVisit::where('visited_date', $todayDate)
+                ->whereIn('source', ['facebook', 'instagram'])
+                ->distinct('visitor_hash')
+                ->count('visitor_hash');
+        }
+
         return [
+            Stat::make(__('ui.admin_visitors_today_label'), number_format($todayUniqueVisitors))
+                ->description(__('ui.admin_visitors_today_desc', [
+                    'views' => number_format($todayTotalViews),
+                    'meta' => number_format($todayMetaVisitors),
+                ]))
+                ->descriptionIcon('heroicon-m-eye')
+                ->color('primary')
+                ->url(TrafficAnalytics::getUrl()),
+
             Stat::make(__('ui.admin_mrr_label'), '₪' . number_format($mrr, 0))
                 ->description(__('ui.admin_mrr_desc', ['paid' => $paidActiveTenants->count()]))
                 ->descriptionIcon('heroicon-m-banknotes')
