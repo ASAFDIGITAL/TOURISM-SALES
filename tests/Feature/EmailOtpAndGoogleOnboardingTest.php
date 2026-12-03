@@ -178,6 +178,7 @@ class EmailOtpAndGoogleOnboardingTest extends TestCase
             'phone' => '052-7654321',
             'address' => '',
             'business_id' => '',
+            'accept_terms' => '1',
         ])->assertRedirect('/agent');
 
         $user = User::where('email', 'minimal.google@agency.test')->first();

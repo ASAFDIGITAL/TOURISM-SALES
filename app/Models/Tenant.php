@@ -47,6 +47,8 @@ class Tenant extends Model
         'enabled_currencies',
         'language',
         'joined_at',
+        'terms_accepted_at',
+        'terms_accepted_ip',
         'expires_at',
         'subscription_amount',
         'renewal_payment_url',
@@ -70,6 +72,7 @@ class Tenant extends Model
         'inactive_24h_whatsapp_sent_at' => 'datetime',
         'is_trial' => 'boolean',
         'trial_ends_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'trial_drip_steps_sent' => 'array',
         'last_activity_at' => 'datetime',
         'reminders_enabled' => 'boolean',
@@ -493,6 +496,49 @@ class Tenant extends Model
     public function hasActivePayPlusStandingOrder(): bool
     {
         return filled($this->payplus_recurring_uid) && $this->payplus_status === 'active';
+    }
+
+    /**
+     * Earliest paid subscription activation date (excluding one-time add-on packs).
+     */
+    public function getFirstPaidSubscriptionAt(): ?\Carbon\Carbon
+    {
+        if ($this->is_trial || $this->isLifetime()) {
+            return null;
+        }
+
+        $firstInvoice = $this->subscriptionInvoices()
+            ->where('status', SubscriptionInvoice::STATUS_PAID)
+            ->where('billing_cycle', '!=', 'one_time')
+            ->orderBy('id')
+            ->first();
+
+        if ($firstInvoice) {
+            return ($firstInvoice->paid_at ?? $firstInvoice->created_at)?->copy();
+        }
+
+        if ($this->joined_at) {
+            return \Carbon\Carbon::parse($this->joined_at)->startOfDay();
+        }
+
+        return $this->created_at?->copy();
+    }
+
+    /**
+     * Paid subscriptions have a strict 1-month minimum commitment (no cancellation or refund during the first month).
+     */
+    public function getCancellationUnlockAt(): ?\Carbon\Carbon
+    {
+        $firstPaidAt = $this->getFirstPaidSubscriptionAt();
+
+        return $firstPaidAt ? $firstPaidAt->copy()->addMonth() : null;
+    }
+
+    public function isWithinFirstMonthCancelLock(): bool
+    {
+        $unlockAt = $this->getCancellationUnlockAt();
+
+        return $unlockAt !== null && now()->lt($unlockAt);
     }
 
     /**

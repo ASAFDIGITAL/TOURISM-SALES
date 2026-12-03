@@ -118,16 +118,30 @@
                         @endif
 
                         @if ($canRequestStop)
-                            <button
-                                type="button"
-                                wire:click="openCancelModal"
-                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.09); color: #dc2626; font-size: 0.82rem; font-weight: 800; cursor: pointer;"
-                            >
-                                ⏸ {{ __('ui.stop_or_cancel_subscription_btn') }}
-                            </button>
+                            @if ($cancelLockedFirstMonth)
+                                <span
+                                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.12); color: #64748b; font-size: 0.78rem; font-weight: 700;"
+                                    title="{{ __('ui.cancel_locked_first_month_body', ['date' => $cancelUnlockDate ?? '-']) }}"
+                                >
+                                    🔒 {{ __('ui.cancel_locked_until_short', ['date' => $cancelUnlockDate ?? '-']) }}
+                                </span>
+                            @else
+                                <button
+                                    type="button"
+                                    wire:click="openCancelModal"
+                                    style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.09); color: #dc2626; font-size: 0.82rem; font-weight: 800; cursor: pointer;"
+                                >
+                                    ⏸ {{ __('ui.stop_or_cancel_subscription_btn') }}
+                                </button>
+                            @endif
                         @endif
                     </div>
                 </div>
+                @if ($canRequestStop && $cancelLockedFirstMonth)
+                    <div style="margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); color: #b91c1c; font-size: 0.78rem; font-weight: 700;">
+                        🔒 {{ __('ui.cancel_locked_first_month_body', ['date' => $cancelUnlockDate ?? '-']) }}
+                    </div>
+                @endif
             @endif
         </x-filament::section>
 
@@ -137,6 +151,11 @@
             <x-slot name="description">
                 {{ __('ui.payplus_activate_standing_order_desc', ['vat' => $vatRate]) }}
             </x-slot>
+
+            <div style="margin-bottom: 14px; padding: 10px 14px; border-radius: 11px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.28); color: #991b1b; font-size: 0.8rem; font-weight: 700; line-height: 1.5;">
+                ⚠️ {{ __('ui.billing_non_refundable_notice') }}
+                <a href="{{ route('legal.terms') }}" target="_blank" rel="noopener" style="color: #991b1b; text-decoration: underline; margin-inline-start: 6px;">{{ __('ui.terms_of_service') }}</a>
+            </div>
 
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 18px;">
                 <div style="display: inline-flex; gap: 6px; padding: 4px; border-radius: 11px; background: rgba(148, 163, 184, 0.2);">

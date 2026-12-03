@@ -161,6 +161,17 @@ class BillingAndInvoices extends Page
             return;
         }
 
+        if ($tenant->isWithinFirstMonthCancelLock()) {
+            $unlockDate = $tenant->getCancellationUnlockAt()?->format('d/m/Y') ?? '-';
+            Notification::make()
+                ->warning()
+                ->title(__('ui.cancel_locked_first_month_title'))
+                ->body(__('ui.cancel_locked_first_month_body', ['date' => $unlockDate]))
+                ->send();
+
+            return;
+        }
+
         $canStopDirectly = app(PayPlusService::class)->canManageRecurringDirectly($tenant);
         $this->cancelMode = $canStopDirectly ? 'stop_now' : 'request';
         $this->cancelReason = '';
@@ -178,6 +189,19 @@ class BillingAndInvoices extends Page
         $user = Auth::user();
         $tenant = $user?->getActiveTenant()?->load('plan');
         if (! $user || ! $tenant || ! $user->isAgencyOwner()) {
+            return;
+        }
+
+        // Hard server-side enforcement: no cancellation/refund during the first paid month
+        if ($tenant->isWithinFirstMonthCancelLock()) {
+            $unlockDate = $tenant->getCancellationUnlockAt()?->format('d/m/Y') ?? '-';
+            $this->closeCancelModal();
+            Notification::make()
+                ->danger()
+                ->title(__('ui.cancel_locked_first_month_title'))
+                ->body(__('ui.cancel_locked_first_month_body', ['date' => $unlockDate]))
+                ->send();
+
             return;
         }
 
@@ -284,6 +308,8 @@ class BillingAndInvoices extends Page
             'tenant' => $tenant,
             'payPlusConfigured' => $payPlus->isConfigured(),
             'canManageRecurringDirectly' => $tenant ? $payPlus->canManageRecurringDirectly($tenant) : false,
+            'cancelLockedFirstMonth' => $tenant ? $tenant->isWithinFirstMonthCancelLock() : false,
+            'cancelUnlockDate' => $tenant?->getCancellationUnlockAt()?->format('d/m/Y'),
             'payPlusEnv' => config('payplus.env'),
             'vatRate' => $payPlus->getVatRate(),
             'activeCoupon' => $activeCoupon,

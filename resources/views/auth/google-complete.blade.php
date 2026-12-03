@@ -146,7 +146,17 @@
             <div class="form-wrap">
                 <div class="top-bar">
                     <a href="{{ route('landing') }}"><img src="{{ asset('images/logo-light.png') }}" alt="TOURISM-SALES"></a>
-                    <a href="{{ route('landing') }}" class="back-link">← {{ __('ui.back_to_home') }}</a>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div class="notranslate" translate="no" style="display:inline-flex; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:2px; gap:2px;">
+                            @foreach (['he' => 'עב', 'ar' => 'عربي', 'en' => 'EN'] as $code => $label)
+                                <form method="POST" action="{{ route('locale.switch', $code) }}" style="margin:0;">
+                                    @csrf
+                                    <button type="submit" translate="no" style="border:none; padding:4px 8px; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer; font-family:inherit; {{ $locale === $code ? 'background:#f59e0b; color:#0f172a;' : 'background:transparent; color:#475569;' }}">{{ $label }}</button>
+                                </form>
+                            @endforeach
+                        </div>
+                        <a href="{{ route('landing') }}" class="back-link">← {{ __('ui.back_to_home') }}</a>
+                    </div>
                 </div>
 
                 <div class="google-pill">
@@ -229,6 +239,27 @@
                             <input type="text" name="business_id" value="{{ old('business_id') }}" placeholder="{{ __('ui.business_id_placeholder') }}" dir="ltr">
                             @error('business_id') <div class="err">{{ $message }}</div> @enderror
                         </div>
+                    </div>
+
+                    <div style="margin: 12px 0 14px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a;">
+                        <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.8rem; color: #1e293b; line-height: 1.55;">
+                            <input
+                                type="checkbox"
+                                name="accept_terms"
+                                value="1"
+                                {{ old('accept_terms') ? 'checked' : '' }}
+                                required
+                                style="width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #d97706; cursor: pointer;"
+                            >
+                            <span>
+                                {{ __('ui.register_accept_terms_prefix') }}
+                                <a href="{{ route('legal.terms') }}" target="_blank" rel="noopener" style="color:#b45309; font-weight:800; text-decoration:underline;">{{ __('ui.terms_of_service') }}</a>
+                                {{ __('ui.and_word') }}
+                                <a href="{{ route('legal.privacy') }}" target="_blank" rel="noopener" style="color:#b45309; font-weight:800; text-decoration:underline;">{{ __('ui.privacy_policy') }}</a>.
+                                <strong style="display:block; margin-top:4px; color:#92400e;">{{ __('ui.register_accept_terms_summary') }}</strong>
+                            </span>
+                        </label>
+                        @error('accept_terms') <div class="err" style="margin-top:6px;">{{ $message }}</div> @enderror
                     </div>
 
                     <button type="submit" class="submit-btn">

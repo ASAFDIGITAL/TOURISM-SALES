@@ -36,17 +36,12 @@ class RedirectIfWrongPanel
             }
 
             if ($user->tenant && $user->tenant->needsPaymentPaywall()) {
-                if ($panel->getId() === 'admin') {
-                    return redirect('/agent/billing-and-invoices');
-                }
-
-                $targetPath = $user->isAgencyOwner() ? 'agent/billing-and-invoices' : 'agent';
-                $isAllowedPath = $request->is($targetPath)
-                    || $request->is('agent/logout')
-                    || $request->is('livewire/*');
+                $isAllowedPath = $request->is('agent/logout')
+                    || $request->is('agent/subscription-required')
+                    || $request->is('billing/payplus/*');
 
                 if (! $isAllowedPath) {
-                    return redirect('/' . $targetPath);
+                    return redirect()->route('agent.subscription.locked');
                 }
             }
 

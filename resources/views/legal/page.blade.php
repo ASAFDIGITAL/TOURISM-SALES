@@ -157,6 +157,10 @@
                 <h2>{{ __('ui.legal_a11y_h4') }}</h2>
                 <p>{{ __('ui.legal_a11y_p4') }}</p>
             @else
+                <div style="margin-bottom:22px; padding:16px 18px; border-radius:14px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:0.9rem; font-weight:700; line-height:1.65;">
+                    ⚠️ {{ __('ui.legal_terms_important_banner') }}
+                </div>
+
                 <h2>{{ __('ui.legal_terms_h1') }}</h2>
                 <p>{{ __('ui.legal_terms_p1') }}</p>
 
@@ -168,6 +172,15 @@
 
                 <h2>{{ __('ui.legal_terms_h4') }}</h2>
                 <p>{{ __('ui.legal_terms_p4') }}</p>
+
+                <h2>{{ __('ui.legal_terms_h5') }}</h2>
+                <p>{{ __('ui.legal_terms_p5') }}</p>
+
+                <h2>{{ __('ui.legal_terms_h6') }}</h2>
+                <p>{{ __('ui.legal_terms_p6') }}</p>
+
+                <h2>{{ __('ui.legal_terms_h7') }}</h2>
+                <p>{{ __('ui.legal_terms_p7') }}</p>
             @endif
 
             <div class="contact-box">

@@ -213,6 +213,7 @@ class PayPlusAndGoogleAuthTest extends TestCase
             'address' => 'תל אביב, הרצל 10',
             'business_id' => '515009988',
             'currency' => 'ILS',
+            'accept_terms' => '1',
         ])->assertRedirect('/agent');
 
         $user = User::where('email', 'dana.google@agency.test')->first();
@@ -261,6 +262,7 @@ class PayPlusAndGoogleAuthTest extends TestCase
             'phone' => '0509988776',
             'status' => 'active',
             'is_trial' => false,
+            'joined_at' => now()->subDays(45)->toDateString(),
             'expires_at' => now()->addDays(25)->toDateString(),
             'plan_id' => $pro->id,
             'payplus_recurring_uid' => 'rec-live-123',
@@ -454,5 +456,143 @@ class PayPlusAndGoogleAuthTest extends TestCase
         $this->assertSame('INV-WA-500', $invoice->payplus_invoice_number);
         $this->assertGreaterThanOrEqual(1, $admin->notifications()->count());
         $this->assertGreaterThanOrEqual(1, $owner->notifications()->count());
+    }
+
+    public function test_mandatory_terms_acceptance_first_month_cancel_lock_and_server_side_trial_lockout(): void
+    {
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        // 1. Registration WITHOUT accepting terms MUST fail validation
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->post('/register', [
+            'agency_name' => 'No Terms Travel',
+            'owner_name' => 'Avi Cohen',
+            'email' => 'noterms@travel.test',
+            'phone' => '050-1112233',
+            'password' => 'Pass1234!',
+            'password_confirmation' => 'Pass1234!',
+            'plan_id' => $pro->id,
+            'currency' => 'ILS',
+        ])->assertSessionHasErrors('accept_terms');
+
+        // 2. Legal terms page renders binding clauses in all 3 languages (he, ar, en)
+        foreach (['he', 'ar', 'en'] as $lang) {
+            app()->setLocale($lang);
+            $this->withSession(['locale' => $lang])
+                ->get(route('legal.terms'))
+                ->assertOk()
+                ->assertSee(__('ui.legal_terms_h3', [], $lang));
+        }
+        app()->setLocale('he');
+
+        // 3. First-month cancel lock-in: newly paid tenant (< 30 days) CANNOT open cancel modal or stop subscription
+        $freshPaidTenant = Tenant::create([
+            'name' => 'Fresh Paid Agency',
+            'email' => 'freshpaid@agency.test',
+            'phone' => '050-3334455',
+            'status' => 'active',
+            'is_trial' => false,
+            'joined_at' => now()->subDays(5)->toDateString(),
+            'expires_at' => now()->addDays(25)->toDateString(),
+            'plan_id' => $pro->id,
+            'payplus_recurring_uid' => 'rec-locked-30d',
+            'payplus_status' => 'active',
+            'currency' => 'ILS',
+            'language' => 'he',
+        ]);
+
+        SubscriptionInvoice::create([
+            'tenant_id' => $freshPaidTenant->id,
+            'plan_id' => $pro->id,
+            'billing_cycle' => 'monthly',
+            'status' => SubscriptionInvoice::STATUS_PAID,
+            'subtotal_amount' => 299,
+            'vat_rate' => 18,
+            'vat_amount' => 53.82,
+            'total_amount' => 352.82,
+            'currency' => 'ILS',
+            'paid_at' => now()->subDays(5),
+        ]);
+
+        $freshOwner = User::create([
+            'name' => 'Fresh Owner',
+            'email' => 'owner@freshpaid.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $freshPaidTenant->id,
+        ]);
+
+        $this->assertTrue($freshPaidTenant->isWithinFirstMonthCancelLock());
+
+        \Livewire\Livewire::actingAs($freshOwner)
+            ->test(\App\Filament\Agent\Pages\BillingAndInvoices::class)
+            ->call('openCancelModal')
+            ->assertSet('showCancelModal', false)
+            ->call('submitSubscriptionStop');
+
+        $freshPaidTenant->refresh();
+        $this->assertSame('active', $freshPaidTenant->payplus_status);
+        $this->assertSame(0, \App\Models\SupportTicket::where('tenant_id', $freshPaidTenant->id)->count());
+
+        // 4. Expired trial agency is 100% SERVER-SIDE LOCKED out of ALL CRM pages & API routes!
+        $expiredTenant = Tenant::create([
+            'name' => 'Expired Trial Agency',
+            'email' => 'expired@agency.test',
+            'phone' => '050-7778899',
+            'status' => 'active',
+            'is_trial' => true,
+            'trial_ends_at' => now()->subDay(),
+            'expires_at' => now()->subDay()->toDateString(),
+            'plan_id' => $pro->id,
+            'currency' => 'ILS',
+            'language' => 'he',
+        ]);
+
+        $secretCustomer = \App\Models\Customer::create([
+            'tenant_id' => $expiredTenant->id,
+            'name' => 'SUPER SECRET CUSTOMER 999',
+            'phone' => '052-0001122',
+            'email' => 'secret@customer.test',
+        ]);
+
+        $expiredOwner = User::create([
+            'name' => 'Expired Owner',
+            'email' => 'owner@expired.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $expiredTenant->id,
+        ]);
+
+        // Dashboard, Customers, Trips, Leads ALL redirect server-side to subscription-required!
+        $this->actingAs($expiredOwner)
+            ->get('/agent')
+            ->assertRedirect(route('agent.subscription.locked'));
+
+        $this->actingAs($expiredOwner)
+            ->get('/agent/customers')
+            ->assertRedirect(route('agent.subscription.locked'));
+
+        $this->actingAs($expiredOwner)
+            ->get('/agent/trips')
+            ->assertRedirect(route('agent.subscription.locked'));
+
+        $this->actingAs($expiredOwner)
+            ->get('/agent/leads')
+            ->assertRedirect(route('agent.subscription.locked'));
+
+        // JSON/API endpoints return 403 Forbidden
+        $this->actingAs($expiredOwner)
+            ->getJson('/agent/whatsapp-health-check')
+            ->assertForbidden();
+
+        // Locked paywall page renders cleanly with ZERO customer data leaked in HTML!
+        $this->actingAs($expiredOwner)
+            ->get(route('agent.subscription.locked'))
+            ->assertOk()
+            ->assertDontSee('SUPER SECRET CUSTOMER 999')
+            ->assertSee(__('ui.trial_locked_data_notice'));
     }
 }

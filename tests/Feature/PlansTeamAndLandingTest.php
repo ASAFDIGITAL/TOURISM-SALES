@@ -72,6 +72,7 @@ class PlansTeamAndLandingTest extends TestCase
             'password_confirmation' => 'Pass1234!',
             'plan_id' => $pro->id,
             'currency' => 'ILS',
+            'accept_terms' => '1',
         ]);
 
         $response->assertRedirect(route('register.verify.show'));
@@ -226,6 +227,7 @@ class PlansTeamAndLandingTest extends TestCase
     {
         Plan::ensureDefaultPlansExist();
         $pro = Plan::where('slug', 'pro')->firstOrFail();
+        config()->set('payplus.api_key', null);
         $pro->update(['upay_monthly_url' => 'https://app.upay.co.il/API6/s.php?m=PAYWALLPRO']);
 
         $tenant = Tenant::create([
@@ -246,18 +248,18 @@ class PlansTeamAndLandingTest extends TestCase
             'tenant_id' => $tenant->id,
         ]);
 
-        // Visiting /agent or /agent/trips redirects to billing paywall
+        // Visiting /agent or /agent/trips redirects server-side to dedicated subscription-required locked page
         $this->actingAs($owner)
             ->get('/agent')
-            ->assertRedirect('/agent/billing-and-invoices');
+            ->assertRedirect(route('agent.subscription.locked'));
 
         $this->actingAs($owner)
             ->get('/agent/trips')
-            ->assertRedirect('/agent/billing-and-invoices');
+            ->assertRedirect(route('agent.subscription.locked'));
 
-        // Billing page renders the non-dismissible paywall modal with payment link
+        // Dedicated locked page renders the paywall cleanly with ZERO CRM data leaked
         $this->actingAs($owner)
-            ->get('/agent/billing-and-invoices')
+            ->get(route('agent.subscription.locked'))
             ->assertOk()
             ->assertSee('tsTrialPaywallModal')
             ->assertSee('תקופת הניסיון החינמית שלך הסתיימה')
@@ -271,15 +273,15 @@ class PlansTeamAndLandingTest extends TestCase
             ->assertOk()
             ->assertDontSee('tsTrialPaywallModal');
 
-        // Expired paid recurring subscription ALSO triggers the non-dismissible renewal paywall
+        // Expired paid recurring subscription ALSO triggers server-side lockout redirect
         $tenant->update(['expires_at' => now()->subDays(5)->toDateString()]);
 
         $this->actingAs($owner->fresh())
             ->get('/agent/trips')
-            ->assertRedirect('/agent/billing-and-invoices');
+            ->assertRedirect(route('agent.subscription.locked'));
 
         $this->actingAs($owner->fresh())
-            ->get('/agent/billing-and-invoices')
+            ->get(route('agent.subscription.locked'))
             ->assertOk()
             ->assertSee('tsTrialPaywallModal')
             ->assertSee('תוקף המנוי שלך הסתיים');

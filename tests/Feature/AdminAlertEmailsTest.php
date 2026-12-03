@@ -45,6 +45,7 @@ class AdminAlertEmailsTest extends TestCase
             'password_confirmation' => 'secret123',
             'plan_id' => $pro->id,
             'currency' => 'ILS',
+            'accept_terms' => '1',
         ]);
 
         $response->assertRedirect(route('register.verify.show'));

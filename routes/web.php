@@ -68,13 +68,13 @@ Route::middleware(['auth'])->prefix('admin/impersonate')->name('admin.impersonat
         ->name('leave');
 });
 
-Route::middleware(['auth'])->prefix('push')->name('push.')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\EnsureTenantSubscriptionActive::class])->prefix('push')->name('push.')->group(function () {
     Route::post('/subscribe', [PushSubscriptionController::class, 'subscribe'])->name('subscribe');
     Route::post('/unsubscribe', [PushSubscriptionController::class, 'unsubscribe'])->name('unsubscribe');
     Route::post('/test', [PushSubscriptionController::class, 'sendTest'])->name('test');
 });
 
-Route::middleware(['auth'])->prefix('aviation')->name('aviation.')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\EnsureTenantSubscriptionActive::class])->prefix('aviation')->name('aviation.')->group(function () {
     Route::get('/airports', [AviationSearchController::class, 'airports'])->name('airports');
     Route::get('/airlines', [AviationSearchController::class, 'airlines'])->name('airlines');
     Route::get('/destinations', [AviationSearchController::class, 'destinations'])->name('destinations');
@@ -119,7 +119,39 @@ Route::middleware(['auth'])->prefix('billing/payplus')->name('payplus.')->group(
     Route::get('/failure', [PayPlusController::class, 'failure'])->name('failure');
 });
 
-Route::middleware(['auth'])->get('/agent/whatsapp-health-check', function (\App\Services\EvolutionWhatsAppService $wa) {
+Route::middleware(['auth', SetLocaleMiddleware::class])->get('/agent/subscription-required', function () {
+    $user = auth()->user();
+    if (! $user) {
+        return redirect('/agent/login');
+    }
+    if ($user->isSuperAdmin()) {
+        return redirect('/agent');
+    }
+
+    $tenant = $user->getActiveTenant()?->load('plan');
+    if (! $tenant || (! $tenant->needsPaymentPaywall() && $tenant->status === 'active')) {
+        return redirect('/agent');
+    }
+
+    \App\Models\Plan::ensureDefaultPlansExist();
+    $plans = \App\Models\Plan::where('is_active', true)->orderBy('sort_order')->get();
+    $payPlus = app(\App\Services\PayPlusService::class);
+    $locale = in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he';
+
+    return view('auth.subscription-locked', [
+        'tenant' => $tenant,
+        'plans' => $plans,
+        'payPlus' => $payPlus,
+        'payPlusConfigured' => $payPlus->isConfigured(),
+        'vatRate' => $payPlus->getVatRate(),
+        'isOwner' => $user->isAgencyOwner(),
+        'isTrialEnded' => $tenant->isTrialExpired(),
+        'locale' => $locale,
+        'isRtl' => in_array($locale, ['he', 'ar'], true),
+    ]);
+})->name('agent.subscription.locked');
+
+Route::middleware(['auth', \App\Http\Middleware\EnsureTenantSubscriptionActive::class])->get('/agent/whatsapp-health-check', function (\App\Services\EvolutionWhatsAppService $wa) {
     $tenant = auth()->user()?->getActiveTenant();
     if (! $tenant) {
         return response()->json(['checked' => false, 'status' => 'none', 'disconnected_alert' => false]);

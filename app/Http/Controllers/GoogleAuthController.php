@@ -207,6 +207,9 @@ class GoogleAuthController extends Controller
             'business_id' => ['nullable', 'string', 'max:60'],
             'plan_id' => ['nullable', 'exists:plans,id'],
             'currency' => ['nullable', 'in:ILS,USD,EUR,GBP'],
+            'accept_terms' => ['accepted'],
+        ], [
+            'accept_terms.accepted' => __('ui.must_accept_terms_error'),
         ]);
 
         $email = strtolower(trim((string) $pending['email']));
@@ -259,7 +262,8 @@ class GoogleAuthController extends Controller
             $validated,
             $locale,
             $trialEnds,
-            $ruleEngine
+            $ruleEngine,
+            $request
         ) {
             $tenant = Tenant::create([
                 'name' => $agencyName,
@@ -280,6 +284,8 @@ class GoogleAuthController extends Controller
                 'currency' => $validated['currency'] ?? $plan?->currency ?? 'ILS',
                 'language' => $locale,
                 'joined_at' => now()->toDateString(),
+                'terms_accepted_at' => now(),
+                'terms_accepted_ip' => (string) $request->ip(),
                 'expires_at' => $trialEnds->toDateString(),
                 'subscription_amount' => 0,
                 'reminders_enabled' => (bool) ($plan?->reminders_enabled ?? true),

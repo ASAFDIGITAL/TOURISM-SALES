@@ -100,6 +100,7 @@ class AgentPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                \App\Http\Middleware\EnsureTenantSubscriptionActive::class,
             ]);
     }
 }
