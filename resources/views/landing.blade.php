@@ -2312,18 +2312,28 @@
 
     {{-- Footer --}}
     <footer class="footer">
-        <div class="container footer-inner">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <img src="{{ asset('images/logo-dark.png') }}" alt="TOURISM-SALES" style="height:28px;">
-                <span>© {{ date('Y') }} TOURISM-SALES by ASAF DIGITAL</span>
+        <div class="container">
+            <div class="footer-inner">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <img src="{{ asset('images/logo-dark.png') }}" alt="TOURISM-SALES" style="height:28px;">
+                    <span>© {{ date('Y') }} TOURISM-SALES by ASAF DIGITAL</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+                    <a href="/agent/login">{{ __('ui.agent_login_link') }}</a>
+                    <a href="{{ route('register.show') }}">{{ __('ui.start_free_trial_short') }}</a>
+                    <a href="{{ route('legal.privacy') }}">{{ __('ui.privacy_policy') }}</a>
+                    <a href="{{ route('legal.accessibility') }}">{{ __('ui.accessibility_statement') }}</a>
+                    <a href="{{ route('legal.terms') }}">{{ __('ui.terms_of_service') }}</a>
+                    <a href="https://api.whatsapp.com/send?phone={{ $contactPhoneIntl }}" target="_blank" rel="noopener" dir="ltr">{{ $contactPhoneDisplay }}</a>
+                </div>
             </div>
-            <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
-                <a href="/agent/login">{{ __('ui.agent_login_link') }}</a>
-                <a href="{{ route('register.show') }}">{{ __('ui.start_free_trial_short') }}</a>
-                <a href="{{ route('legal.privacy') }}">{{ __('ui.privacy_policy') }}</a>
-                <a href="{{ route('legal.accessibility') }}">{{ __('ui.accessibility_statement') }}</a>
-                <a href="{{ route('legal.terms') }}">{{ __('ui.terms_of_service') }}</a>
-                <a href="https://api.whatsapp.com/send?phone={{ $contactPhoneIntl }}" target="_blank" rel="noopener" dir="ltr">{{ $contactPhoneDisplay }}</a>
+            <div style="margin-top:22px; padding-top:18px; border-top:1px solid rgba(148, 163, 184, 0.16); display:flex; align-items:center; justify-content:center;">
+                <img
+                    src="{{ asset('images/payment-methods-strip.png') }}"
+                    alt="Apple Pay, Google Pay, Isracard, Mastercard, Visa"
+                    loading="lazy"
+                    style="height:30px; max-width:100%; width:auto; object-fit:contain; opacity:0.95;"
+                >
             </div>
         </div>
     </footer>
