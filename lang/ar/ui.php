@@ -1555,5 +1555,5 @@ return [
     'crm_lead_view_agency' => 'عرض الوكالة',
     'crm_lead_all_tab' => 'الكل',
     'created_at' => 'تاريخ الإنشاء',
-    'plan_feat_leads_webhook' => 'نظام ليدز CRM + ربط تلقائي من فيسبوك وإنستغرام والموقع (Webhook)',
+    'plan_feat_leads_webhook' => 'ربط النظام بالليدز (Webhook)',
 ];

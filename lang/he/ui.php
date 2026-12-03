@@ -1557,5 +1557,5 @@ return [
     'crm_lead_view_agency' => 'פתח סוכנות',
     'crm_lead_all_tab' => 'הכל',
     'created_at' => 'תאריך יצירה',
-    'plan_feat_leads_webhook' => 'מיני CRM ללידים + חיבור אוטומטי מפייסבוק, אינסטגרם ואתר (Webhook)',
+    'plan_feat_leads_webhook' => 'חיבור המערכת ללידים (Webhook)',
 ];
