@@ -442,6 +442,23 @@ class TenantResource extends Resource
 
                         return $query;
                     }),
+                Tables\Filters\SelectFilter::make('welcome_wa_status')
+                    ->label(__('ui.welcome_wa_filter_label'))
+                    ->options([
+                        'pending' => __('ui.welcome_wa_filter_pending'),
+                        'sent' => __('ui.welcome_wa_filter_sent'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        if ($value === 'pending') {
+                            return $query->whereNull('welcome_whatsapp_sent_at');
+                        }
+                        if ($value === 'sent') {
+                            return $query->whereNotNull('welcome_whatsapp_sent_at');
+                        }
+
+                        return $query;
+                    }),
                 Tables\Filters\SelectFilter::make('renewal_state')
                     ->label(__('ui.renewal_filter_label'))
                     ->options([
@@ -602,6 +619,58 @@ class TenantResource extends Resource
                             ->send();
                     }),
                 \App\Filament\Actions\SendAdminNotificationAction::makeTableAction(),
+                Tables\Actions\Action::make('send_welcome_whatsapp')
+                    ->label(fn (Tenant $record): string => $record->welcome_whatsapp_sent_at
+                        ? __('ui.resend_welcome_wa_btn')
+                        : __('ui.send_welcome_wa_btn'))
+                    ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                    ->color(fn (Tenant $record): string => $record->welcome_whatsapp_sent_at ? 'gray' : 'success')
+                    ->modalHeading(__('ui.send_welcome_wa_modal_title'))
+                    ->form(function (Tenant $record): array {
+                        $automation = app(\App\Services\AdminTenantAutomationService::class);
+                        $defaultLang = in_array($record->language, ['he', 'ar', 'en'], true) ? (string) $record->language : 'he';
+
+                        return [
+                            Forms\Components\Select::make('language')
+                                ->label(__('ui.send_welcome_wa_language'))
+                                ->options([
+                                    'he' => 'עברית (Hebrew)',
+                                    'ar' => 'العربية (Arabic)',
+                                    'en' => 'English',
+                                ])
+                                ->default($defaultLang)
+                                ->live()
+                                ->afterStateUpdated(function (?string $state, \Filament\Forms\Set $set) use ($record, $automation): void {
+                                    $set('message', $automation->buildWelcomeWhatsAppMessage($record, overrideLocale: $state));
+                                })
+                                ->required(),
+                            Forms\Components\Textarea::make('message')
+                                ->label(__('ui.send_welcome_wa_message_label'))
+                                ->default($automation->buildWelcomeWhatsAppMessage($record, overrideLocale: $defaultLang))
+                                ->rows(12)
+                                ->required(),
+                        ];
+                    })
+                    ->action(function (Tenant $record, array $data): void {
+                        $res = app(\App\Services\AdminTenantAutomationService::class)->sendWelcomeWhatsApp(
+                            tenant: $record,
+                            forceManual: true,
+                            customMessage: (string) ($data['message'] ?? ''),
+                            overrideLocale: (string) ($data['language'] ?? $record->language ?? 'he'),
+                        );
+
+                        if ($res['success'] ?? false) {
+                            \Filament\Notifications\Notification::make()
+                                ->success()
+                                ->title(__('ui.send_welcome_wa_success', ['agency' => $record->name]))
+                                ->send();
+                        } else {
+                            \Filament\Notifications\Notification::make()
+                                ->danger()
+                                ->title(__('ui.send_welcome_wa_failed', ['error' => $res['error'] ?? '-']))
+                                ->send();
+                        }
+                    }),
                 \App\Filament\Actions\SendTenantRenewalAction::makeTableAction(),
                 Tables\Actions\Action::make('renew')
                     ->label(__('ui.renew_subscription'))
@@ -644,6 +713,30 @@ class TenantResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('bulk_send_welcome_whatsapp')
+                        ->label(__('ui.send_welcome_wa_btn'))
+                        ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records): void {
+                            $automation = app(\App\Services\AdminTenantAutomationService::class);
+                            $sent = 0;
+                            $failed = 0;
+                            foreach ($records as $record) {
+                                $res = $automation->sendWelcomeWhatsApp($record, forceManual: true);
+                                if ($res['success'] ?? false) {
+                                    $sent++;
+                                } else {
+                                    $failed++;
+                                }
+                            }
+
+                            \Filament\Notifications\Notification::make()
+                                ->status($sent > 0 ? 'success' : 'warning')
+                                ->title(__('ui.welcome_wa_bulk_summary', ['sent' => $sent, 'failed' => $failed]))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

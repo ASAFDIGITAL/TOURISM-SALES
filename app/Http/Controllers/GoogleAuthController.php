@@ -319,6 +319,11 @@ class GoogleAuthController extends Controller
         } catch (\Throwable) {
         }
 
+        try {
+            app(\App\Services\AdminTenantAutomationService::class)->sendWelcomeWhatsApp($tenant, $user);
+        } catch (\Throwable) {
+        }
+
         $request->session()->forget([
             'password_hash_web',
             User::IMPERSONATED_TENANT_SESSION_KEY,

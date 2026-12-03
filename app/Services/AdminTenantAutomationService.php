@@ -20,6 +20,134 @@ class AdminTenantAutomationService
     ) {}
 
     /**
+     * Build the localized, marketing-oriented welcome & free demo WhatsApp message for an agency.
+     */
+    public function buildWelcomeWhatsAppMessage(Tenant $tenant, ?User $owner = null, ?string $overrideLocale = null): string
+    {
+        $locale = in_array($overrideLocale, ['he', 'ar', 'en'], true)
+            ? $overrideLocale
+            : $this->resolveTenantLocale($tenant, $owner);
+
+        $ownerName = trim((string) ($tenant->owner_name ?: $owner?->name ?: $tenant->name));
+        $agencyName = trim((string) ($tenant->name ?: $ownerName));
+        $loginUrl = rtrim((string) config('app.url', 'https://tourism.asafdigital.com'), '/') . '/agent/login';
+
+        $originalLocale = App::getLocale();
+        App::setLocale($locale);
+
+        try {
+            return __('ui.auto_welcome_wa_message', [
+                'owner' => $ownerName,
+                'agency' => $agencyName,
+                'url' => $loginUrl,
+            ]);
+        } finally {
+            App::setLocale($originalLocale);
+        }
+    }
+
+    /**
+     * Resolve the best WhatsApp phone number for an agency (tenant phone -> owner user phone).
+     */
+    public function resolveAgencyPhone(Tenant $tenant, ?User $owner = null): ?string
+    {
+        $candidates = [];
+        if (filled($tenant->phone)) {
+            $candidates[] = (string) $tenant->phone;
+        }
+        if ($owner && filled($owner->phone)) {
+            $candidates[] = (string) $owner->phone;
+        }
+        if (empty($candidates)) {
+            $ownerUser = User::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('role', 'agent')
+                ->whereNotNull('phone')
+                ->where('phone', '!=', '')
+                ->orderByRaw("CASE WHEN agency_role = 'owner' THEN 0 ELSE 1 END")
+                ->orderBy('id')
+                ->first();
+            if ($ownerUser && filled($ownerUser->phone)) {
+                $candidates[] = (string) $ownerUser->phone;
+            }
+        }
+
+        foreach ($candidates as $phone) {
+            $norm = $this->evolution->normalizePhone($phone);
+            if (strlen($norm) >= 8) {
+                return $phone;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Send the welcome & demo offer WhatsApp message from the Admin's connected business WhatsApp.
+     * Automatic mode skips if disabled or already sent; manual mode allows sending/resending with optional edited text.
+     *
+     * @return array{success: bool, skipped?: bool, error?: ?string, locale?: string}
+     */
+    public function sendWelcomeWhatsApp(
+        Tenant $tenant,
+        ?User $owner = null,
+        bool $forceManual = false,
+        ?string $customMessage = null,
+        ?string $overrideLocale = null,
+    ): array {
+        if (! $forceManual) {
+            if (! SystemSetting::getBool('admin_auto_welcome_signup_enabled', true)) {
+                return ['success' => false, 'skipped' => true, 'error' => null];
+            }
+            if ($tenant->welcome_whatsapp_sent_at !== null) {
+                return ['success' => false, 'skipped' => true, 'error' => null];
+            }
+        }
+
+        if (! $this->evolution->isAdminConnected()) {
+            return [
+                'success' => false,
+                'skipped' => ! $forceManual,
+                'error' => __('ui.send_welcome_wa_admin_not_connected'),
+            ];
+        }
+
+        $phone = $this->resolveAgencyPhone($tenant, $owner);
+        if (! $phone) {
+            return [
+                'success' => false,
+                'skipped' => ! $forceManual,
+                'error' => __('ui.send_welcome_wa_no_phone'),
+            ];
+        }
+
+        $locale = in_array($overrideLocale, ['he', 'ar', 'en'], true)
+            ? $overrideLocale
+            : $this->resolveTenantLocale($tenant, $owner);
+
+        $message = filled($customMessage)
+            ? trim((string) $customMessage)
+            : $this->buildWelcomeWhatsAppMessage($tenant, $owner, $locale);
+
+        $res = $this->evolution->sendAdminText($phone, $message);
+        if ($res['success'] ?? false) {
+            $tenant->forceFill(['welcome_whatsapp_sent_at' => now()])->saveQuietly();
+
+            return [
+                'success' => true,
+                'locale' => $locale,
+                'error' => null,
+            ];
+        }
+
+        return [
+            'success' => false,
+            'locale' => $locale,
+            'error' => (string) ($res['error'] ?? __('ui.wa_test_sent_failed')),
+        ];
+    }
+
+    /**
      * Automatically alert an agency (WhatsApp from Admin + Branded Email + In-App Bell)
      * when a PayPlus recurring/card charge fails.
      */
@@ -227,8 +355,15 @@ class AdminTenantAutomationService
         }
     }
 
-    private function resolveTenantLocale(Tenant $tenant): string
+    private function resolveTenantLocale(Tenant $tenant, ?User $owner = null): string
     {
-        return in_array($tenant->language, ['he', 'ar', 'en'], true) ? (string) $tenant->language : 'he';
+        if (in_array($tenant->language, ['he', 'ar', 'en'], true)) {
+            return (string) $tenant->language;
+        }
+        if ($owner && in_array($owner->language, ['he', 'ar', 'en'], true)) {
+            return (string) $owner->language;
+        }
+
+        return 'he';
     }
 }

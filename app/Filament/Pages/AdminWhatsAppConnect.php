@@ -3,9 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Models\SystemSetting;
+use App\Models\Tenant;
+use App\Services\AdminTenantAutomationService;
 use App\Services\EvolutionWhatsAppService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class AdminWhatsAppConnect extends Page
@@ -23,6 +26,8 @@ class AdminWhatsAppConnect extends Page
     public ?string $errorMessage = null;
 
     public string $testPhone = '';
+
+    public bool $autoWelcomeSignup = true;
 
     public bool $autoPaymentFailed = true;
 
@@ -48,6 +53,7 @@ class AdminWhatsAppConnect extends Page
     public function mount(): void
     {
         $this->testPhone = (string) (Auth::user()?->phone ?? '');
+        $this->autoWelcomeSignup = SystemSetting::getBool('admin_auto_welcome_signup_enabled', true);
         $this->autoPaymentFailed = SystemSetting::getBool('admin_auto_payment_failed_enabled', true);
         $this->autoQuotaReached = SystemSetting::getBool('admin_auto_quota_reached_enabled', true);
         $this->autoSubscriptionCancelled = SystemSetting::getBool('admin_auto_subscription_cancelled_enabled', true);
@@ -159,6 +165,7 @@ class AdminWhatsAppConnect extends Page
 
     public function saveAutomationSettings(): void
     {
+        SystemSetting::setValue('admin_auto_welcome_signup_enabled', $this->autoWelcomeSignup ? '1' : '0');
         SystemSetting::setValue('admin_auto_payment_failed_enabled', $this->autoPaymentFailed ? '1' : '0');
         SystemSetting::setValue('admin_auto_quota_reached_enabled', $this->autoQuotaReached ? '1' : '0');
         SystemSetting::setValue('admin_auto_subscription_cancelled_enabled', $this->autoSubscriptionCancelled ? '1' : '0');
@@ -166,6 +173,68 @@ class AdminWhatsAppConnect extends Page
         Notification::make()
             ->success()
             ->title(__('ui.settings_saved'))
+            ->send();
+    }
+
+    /**
+     * Agencies that have not yet received the welcome WhatsApp message.
+     *
+     * @return Collection<int, Tenant>
+     */
+    public function getPendingWelcomeTenants(): Collection
+    {
+        $automation = app(AdminTenantAutomationService::class);
+
+        return Tenant::query()
+            ->whereNull('welcome_whatsapp_sent_at')
+            ->latest('id')
+            ->limit(40)
+            ->get()
+            ->filter(fn (Tenant $t): bool => $automation->resolveAgencyPhone($t) !== null)
+            ->values();
+    }
+
+    public function sendWelcomeToTenant(int $tenantId): void
+    {
+        $tenant = Tenant::find($tenantId);
+        if (! $tenant) {
+            return;
+        }
+
+        $res = app(AdminTenantAutomationService::class)->sendWelcomeWhatsApp($tenant, forceManual: true);
+
+        if ($res['success'] ?? false) {
+            Notification::make()
+                ->success()
+                ->title(__('ui.send_welcome_wa_success', ['agency' => $tenant->name]))
+                ->send();
+        } else {
+            Notification::make()
+                ->danger()
+                ->title(__('ui.send_welcome_wa_failed', ['error' => $res['error'] ?? '-']))
+                ->send();
+        }
+    }
+
+    public function sendWelcomeToAllPending(): void
+    {
+        $automation = app(AdminTenantAutomationService::class);
+        $pending = $this->getPendingWelcomeTenants();
+
+        $sent = 0;
+        $failed = 0;
+        foreach ($pending as $tenant) {
+            $res = $automation->sendWelcomeWhatsApp($tenant, forceManual: true);
+            if ($res['success'] ?? false) {
+                $sent++;
+            } else {
+                $failed++;
+            }
+        }
+
+        Notification::make()
+            ->status($sent > 0 ? 'success' : 'warning')
+            ->title(__('ui.welcome_wa_bulk_summary', ['sent' => $sent, 'failed' => $failed]))
             ->send();
     }
 

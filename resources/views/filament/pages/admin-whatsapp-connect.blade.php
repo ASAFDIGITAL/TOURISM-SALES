@@ -216,6 +216,18 @@
                     <label class="awa-toggle-row cursor-pointer">
                         <div>
                             <div class="text-sm font-bold text-slate-900 dark:text-white">
+                                🎉 {{ __('ui.admin_auto_welcome_signup_title') }}
+                            </div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                {{ __('ui.admin_auto_welcome_signup_desc') }}
+                            </div>
+                        </div>
+                        <input type="checkbox" wire:model="autoWelcomeSignup" class="h-5 w-5 rounded border-slate-300 text-amber-500 focus:ring-amber-500" />
+                    </label>
+
+                    <label class="awa-toggle-row cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">
                                 💳 {{ __('ui.admin_auto_payment_failed_title') }}
                             </div>
                             <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -256,6 +268,86 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        {{-- PENDING WELCOME WHATSAPP LIST (Manual Send for Anyone Who Didn't Receive It Yet) --}}
+        @php
+            $pendingTenants = $this->getPendingWelcomeTenants();
+            $automationSvc = app(\App\Services\AdminTenantAutomationService::class);
+        @endphp
+        <div class="awa-card">
+            <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                        🎁 {{ __('ui.welcome_wa_pending_title') }}
+                        @if ($pendingTenants->count() > 0)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-600 dark:text-amber-400 ms-2">
+                                {{ $pendingTenants->count() }}
+                            </span>
+                        @endif
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {{ __('ui.welcome_wa_pending_desc') }}
+                    </p>
+                </div>
+
+                @if ($connected && $pendingTenants->count() > 0)
+                    <x-filament::button
+                        wire:click="sendWelcomeToAllPending"
+                        wire:loading.attr="disabled"
+                        color="success"
+                        icon="heroicon-o-paper-airplane"
+                    >
+                        {{ __('ui.welcome_wa_send_all_pending', ['count' => $pendingTenants->count()]) }}
+                    </x-filament::button>
+                @endif
+            </div>
+
+            @if ($pendingTenants->isEmpty())
+                <div class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 py-3">
+                    ✅ {{ __('ui.welcome_wa_all_sent_empty') }}
+                </div>
+            @else
+                <div class="space-y-2">
+                    @foreach ($pendingTenants as $pt)
+                        @php
+                            $ptLang = in_array($pt->language, ['he', 'ar', 'en'], true) ? $pt->language : 'he';
+                            $langBadge = match ($ptLang) {
+                                'ar' => 'عربي',
+                                'en' => 'EN',
+                                default => 'עברית',
+                            };
+                            $ptPhone = $automationSvc->resolveAgencyPhone($pt);
+                        @endphp
+                        <div class="awa-toggle-row">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-sm font-bold text-slate-900 dark:text-white">{{ $pt->name }}</span>
+                                    @if (filled($pt->owner_name) && $pt->owner_name !== $pt->name)
+                                        <span class="text-xs text-slate-500 dark:text-slate-400">({{ $pt->owner_name }})</span>
+                                    @endif
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                        {{ $langBadge }}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" dir="ltr">
+                                    📞 {{ $ptPhone }} · 📅 {{ $pt->created_at?->format('d/m/Y') }}
+                                </div>
+                            </div>
+                            <x-filament::button
+                                wire:click="sendWelcomeToTenant({{ $pt->id }})"
+                                wire:loading.attr="disabled"
+                                :disabled="! $connected"
+                                size="sm"
+                                color="primary"
+                                icon="heroicon-o-paper-airplane"
+                            >
+                                {{ __('ui.send_welcome_wa_btn') }}
+                            </x-filament::button>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 </x-filament-panels::page>

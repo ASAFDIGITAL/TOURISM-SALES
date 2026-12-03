@@ -666,4 +666,87 @@ class WhatsAppAutomationAndCampaignsTest extends TestCase
 
         $this->assertSame('connected', $tenant->fresh()->whatsapp_status);
     }
+
+    public function test_admin_welcome_whatsapp_sends_in_signup_language_and_supports_manual_send_for_pending(): void
+    {
+        [, $pro] = $this->seedPlans();
+
+        SystemSetting::setValue('admin_whatsapp_instance', 'admin_main_1');
+        SystemSetting::setValue('admin_whatsapp_status', 'connected');
+        SystemSetting::setValue('admin_whatsapp_phone', '972502311554');
+        SystemSetting::setValue('admin_auto_welcome_signup_enabled', '1');
+
+        $sentPayloads = [];
+        Http::fake([
+            'https://wa.asafdigital.com/message/sendText/admin_main_1' => function ($request) use (&$sentPayloads) {
+                $sentPayloads[] = $request->data();
+
+                return Http::response(['key' => ['id' => 'wa-welcome-' . count($sentPayloads)]], 201);
+            },
+            'https://wa.asafdigital.com/instance/connectionState/admin_main_1' => Http::response([
+                'instance' => ['state' => 'open'],
+            ], 200),
+            'https://wa.asafdigital.com/instance/fetchInstances*' => Http::response([
+                ['ownerJid' => '972502311554@s.whatsapp.net', 'connectionStatus' => 'open'],
+            ], 200),
+        ]);
+
+        // 1. Arabic agency gets automatic Arabic marketing welcome + demo offer
+        $arTenant = Tenant::create([
+            'name' => 'وكالة النجوم',
+            'owner_name' => 'أحمد',
+            'email' => 'ahmad@stars.test',
+            'phone' => '050-1112233',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'language' => 'ar',
+            'currency' => 'ILS',
+        ]);
+
+        $automation = app(\App\Services\AdminTenantAutomationService::class);
+        $autoRes = $automation->sendWelcomeWhatsApp($arTenant);
+        $this->assertTrue($autoRes['success']);
+        $this->assertNotNull($arTenant->fresh()->welcome_whatsapp_sent_at);
+        $this->assertCount(1, $sentPayloads);
+        $this->assertStringContainsString('شكراً لتسجيلك', $sentPayloads[0]['text']);
+        $this->assertStringContainsString('جلسة شرح', $sentPayloads[0]['text']);
+
+        // Automatic second call is safely skipped (no duplicate spam)
+        $dupRes = $automation->sendWelcomeWhatsApp($arTenant->fresh());
+        $this->assertTrue($dupRes['skipped'] ?? false);
+        $this->assertCount(1, $sentPayloads);
+
+        // 2. Hebrew agency that registered earlier (before Admin WA connected) shows up in pending list and sends manually
+        $hePending = Tenant::create([
+            'name' => 'סקיי טורס',
+            'owner_name' => 'דני',
+            'email' => 'dani@sky.test',
+            'phone' => '052-8889900',
+            'status' => 'active',
+            'plan_id' => $pro->id,
+            'language' => 'he',
+            'currency' => 'ILS',
+            'welcome_whatsapp_sent_at' => null,
+        ]);
+
+        $admin = User::factory()->create([
+            'role' => 'super_admin',
+            'language' => 'he',
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->actingAs($admin)->get('/admin/tenants')->assertOk();
+
+        Livewire::actingAs($admin)
+            ->test(AdminWhatsAppConnect::class)
+            ->assertOk()
+            ->assertSee('סקיי טורס')
+            ->call('sendWelcomeToTenant', $hePending->id);
+
+        $this->assertNotNull($hePending->fresh()->welcome_whatsapp_sent_at);
+        $this->assertCount(2, $sentPayloads);
+        $this->assertStringContainsString('תודה שנרשמת', $sentPayloads[1]['text']);
+        $this->assertStringContainsString('הדרכה', $sentPayloads[1]['text']);
+    }
 }
