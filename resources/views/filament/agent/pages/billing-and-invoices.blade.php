@@ -336,15 +336,36 @@
                         {{ __('ui.wa_addon_banner_desc') }}
                     </div>
                 </div>
-                <x-filament::button
-                    wire:click="requestExtraWhatsAppQuotaTicket"
-                    wire:loading.attr="disabled"
-                    color="primary"
-                    size="sm"
-                    icon="heroicon-o-ticket"
-                >
-                    {{ __('ui.wa_buy_extra_quota_btn') }}
-                </x-filament::button>
+                @if ($payPlusConfigured)
+                    <form method="POST" action="{{ route('payplus.addon') }}" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;">
+                        @csrf
+                        <select
+                            name="packs"
+                            class="ts-support-input"
+                            style="padding: 7px 10px; border-radius: 9px; font-size: 0.8rem; font-weight: 700; min-width: 170px;"
+                        >
+                            <option value="1">+500 {{ __('ui.wa_addon_messages_unit') }} — ₪50 + {{ __('ui.vat_label') }}</option>
+                            <option value="2">+1,000 {{ __('ui.wa_addon_messages_unit') }} — ₪100 + {{ __('ui.vat_label') }}</option>
+                            <option value="4">+2,000 {{ __('ui.wa_addon_messages_unit') }} — ₪200 + {{ __('ui.vat_label') }}</option>
+                        </select>
+                        <button
+                            type="submit"
+                            style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: none; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #0f172a; font-size: 0.82rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 14px -6px rgba(245, 158, 11, 0.6);"
+                        >
+                            💳 {{ __('ui.wa_addon_pay_onetime_btn') }}
+                        </button>
+                    </form>
+                @else
+                    <x-filament::button
+                        wire:click="requestExtraWhatsAppQuotaTicket"
+                        wire:loading.attr="disabled"
+                        color="primary"
+                        size="sm"
+                        icon="heroicon-o-ticket"
+                    >
+                        {{ __('ui.wa_buy_extra_quota_btn') }}
+                    </x-filament::button>
+                @endif
             </div>
         </x-filament::section>
 

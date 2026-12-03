@@ -262,9 +262,22 @@
                                 {{ number_format($used) }} / {{ number_format($limit) }}
                             @endif
                         </div>
-                        <x-filament::button wire:click="requestExtraWhatsAppQuotaTicket" wire:loading.attr="disabled" color="gray" size="xs" icon="heroicon-o-ticket">
-                            {{ __('ui.wa_buy_extra_quota_btn') }}
-                        </x-filament::button>
+                        @if (app(\App\Services\PayPlusService::class)->isConfigured() && (auth()->user()?->isAgencyOwner() || auth()->user()?->isSuperAdmin()))
+                            <form method="POST" action="{{ route('payplus.addon') }}" style="margin: 0;">
+                                @csrf
+                                <input type="hidden" name="packs" value="1">
+                                <button
+                                    type="submit"
+                                    style="display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 8px; border: none; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #0f172a; font-size: 0.76rem; font-weight: 800; cursor: pointer;"
+                                >
+                                    💳 {{ __('ui.wa_buy_extra_quota_btn') }}
+                                </button>
+                            </form>
+                        @else
+                            <x-filament::button wire:click="requestExtraWhatsAppQuotaTicket" wire:loading.attr="disabled" color="gray" size="xs" icon="heroicon-o-ticket">
+                                {{ __('ui.wa_buy_extra_quota_btn') }}
+                            </x-filament::button>
+                        @endif
                     </div>
                 </div>
                 @if ($limit !== null && $limit > 0)

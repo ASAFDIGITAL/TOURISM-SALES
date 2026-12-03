@@ -1605,4 +1605,14 @@ return [
     'admin_stop_standing_order_btn' => 'עצור הוראת קבע',
     'admin_stop_standing_order_confirm' => 'האם לעצור את הוראת הקבע עבור :tenant? הגישה תישאר פתוחה עד תאריך התפוגה הנוכחי.',
     'admin_stop_standing_order_done' => 'הוראת הקבע הופסקה וסומנה כמבוטלת.',
+    // One-time WhatsApp quota add-on payment
+    'wa_addon_messages_unit' => 'הודעות',
+    'wa_addon_pay_onetime_btn' => 'תשלום חד-פעמי מאובטח',
+    'wa_addon_return_success_title' => 'תשלום חבילת ההודעות התקבל!',
+    'wa_addon_return_success_body' => 'מכסת ההודעות הנוספת מתעדכנת אוטומטית בחשבונך והחשבונית תופיע כאן תוך רגע.',
+    'wa_addon_admin_paid_title' => 'רכישת חבילת וואטסאפ (+:messages): :tenant',
+    'wa_addon_admin_paid_body' => 'התקבל תשלום חד-פעמי של :amount עבור +:messages הודעות וואטסאפ (חשבונית :invoice).',
+    'wa_addon_agent_paid_title' => '+:messages הודעות וואטסאפ נוספו לחשבונך!',
+    'wa_addon_agent_paid_body' => 'התשלום החד-פעמי בסך :amount אושר ו-:messages הודעות נוספות כבר זמינות לשימוש בקמפיינים.',
+    'wa_addon_messages_col' => 'הודעות שנוספו',
 ];

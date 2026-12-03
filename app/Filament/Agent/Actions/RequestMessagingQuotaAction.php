@@ -75,6 +75,19 @@ class RequestMessagingQuotaAction
                     return;
                 }
 
+                $bundleKey = (string) ($data['bundle'] ?? '');
+                if (
+                    in_array($bundleKey, ['wa_500', 'wa_1000'], true)
+                    && ($user->isAgencyOwner() || $user->isSuperAdmin())
+                    && app(\App\Services\PayPlusService::class)->isConfigured()
+                ) {
+                    $packs = $bundleKey === 'wa_1000' ? 2 : 1;
+                    $res = app(\App\Services\PayPlusService::class)->createWhatsAppAddonPaymentLink($tenant, $packs);
+                    if (($res['ok'] ?? false) && filled($res['payment_url'] ?? null)) {
+                        return redirect()->away((string) $res['payment_url']);
+                    }
+                }
+
                 $bundles = self::getBundleOptions();
                 $bundleLabel = $bundles[$data['bundle'] ?? ''] ?? ($data['bundle'] ?? '');
                 $notes = trim((string) ($data['notes'] ?? ''));

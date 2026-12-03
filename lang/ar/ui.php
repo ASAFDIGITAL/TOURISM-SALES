@@ -1603,4 +1603,14 @@ return [
     'admin_stop_standing_order_btn' => 'إيقاف الدفع المتكرر',
     'admin_stop_standing_order_confirm' => 'هل تريد إيقاف الدفع المتكرر لوكالة :tenant؟ سيبقى الوصول متاحاً حتى تاريخ الانتهاء الحالي.',
     'admin_stop_standing_order_done' => 'تم إيقاف الدفع المتكرر وتعليمه كملغى.',
+    // One-time WhatsApp quota add-on payment
+    'wa_addon_messages_unit' => 'رسالة',
+    'wa_addon_pay_onetime_btn' => 'دفع لمرة واحدة',
+    'wa_addon_return_success_title' => 'تم استلام دفعة باقة الرسائل!',
+    'wa_addon_return_success_body' => 'يتم إضافة رصيد الرسائل تلقائياً لحسابك وستظهر الفاتورة هنا خلال لحظات.',
+    'wa_addon_admin_paid_title' => 'شراء باقة واتساب (+:messages): :tenant',
+    'wa_addon_admin_paid_body' => 'تم استلام دفعة لمرة واحدة بمبلغ :amount مقابل +:messages رسالة واتساب (فاتورة :invoice).',
+    'wa_addon_agent_paid_title' => 'تمت إضافة +:messages رسالة واتساب لحسابك!',
+    'wa_addon_agent_paid_body' => 'تم تأكيد الدفعة بمبلغ :amount وأصبحت :messages رسالة إضافية متاحة لحملاتك الآن.',
+    'wa_addon_messages_col' => 'الرسائل المضافة',
 ];

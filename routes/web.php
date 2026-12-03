@@ -113,6 +113,7 @@ Route::prefix('p/{token}')->where(['token' => '[A-Za-z0-9]+'])->name('package.pu
 
 Route::middleware(['auth'])->prefix('billing/payplus')->name('payplus.')->group(function () {
     Route::post('/checkout', [PayPlusController::class, 'checkout'])->name('checkout');
+    Route::post('/addon', [PayPlusController::class, 'checkoutAddon'])->name('addon');
     Route::post('/update-card', [PayPlusController::class, 'updateCard'])->name('update-card');
     Route::get('/success', [PayPlusController::class, 'success'])->name('success');
     Route::get('/failure', [PayPlusController::class, 'failure'])->name('failure');

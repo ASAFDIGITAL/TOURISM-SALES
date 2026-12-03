@@ -280,6 +280,167 @@ class PayPlusService
         }
     }
 
+    public const WA_ADDON_MESSAGES_PER_PACK = 500;
+
+    public const WA_ADDON_NET_PRICE_PER_PACK = 50.0;
+
+    /**
+     * Calculate net, VAT, and gross total for a one-time WhatsApp campaign quota add-on purchase.
+     *
+     * @return array{packs: int, messages: int, subtotal: float, vat_rate: float, vat_amount: float, total: float, currency: string}
+     */
+    public function calculateWhatsAppAddonTotals(int $packs = 1): array
+    {
+        $packs = max(1, min(20, $packs));
+        $messages = $packs * self::WA_ADDON_MESSAGES_PER_PACK;
+        $vatRate = $this->getVatRate();
+        $subtotal = round(self::WA_ADDON_NET_PRICE_PER_PACK * $packs, 2);
+        $vatAmount = round($subtotal * ($vatRate / 100), 2);
+        $total = round($subtotal + $vatAmount, 2);
+
+        return [
+            'packs' => $packs,
+            'messages' => $messages,
+            'subtotal' => $subtotal,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vatAmount,
+            'total' => $total,
+            'currency' => 'ILS',
+        ];
+    }
+
+    /**
+     * Generate a PayPlus ONE-TIME payment link (charge_method = 1) for WhatsApp campaign quota packs
+     * (+500 messages per pack at 50 ILS + VAT) with automatic PayPlus Invoice+ tax invoice/receipt.
+     *
+     * @return array{ok: bool, payment_url?: string, page_request_uid?: string, invoice?: SubscriptionInvoice, error?: string, debug_error?: string}
+     */
+    public function createWhatsAppAddonPaymentLink(Tenant $tenant, int $packs = 1): array
+    {
+        if (! $this->isConfigured()) {
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_not_configured'),
+            ];
+        }
+
+        $totals = $this->calculateWhatsAppAddonTotals($packs);
+        $messages = $totals['messages'];
+        $issueInvoice = (bool) config('payplus.issue_invoice', true);
+        $unitGross = round($totals['total'] / $totals['packs'], 2);
+
+        $invoice = SubscriptionInvoice::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $tenant->plan_id,
+            'billing_cycle' => 'one_time',
+            'status' => SubscriptionInvoice::STATUS_PENDING,
+            'subtotal_amount' => $totals['subtotal'],
+            'vat_rate' => $totals['vat_rate'],
+            'vat_amount' => $totals['vat_amount'],
+            'total_amount' => $totals['total'],
+            'currency' => $totals['currency'],
+            'extra_seats' => 0,
+            'description' => 'חבילת +' . number_format($messages) . ' הודעות קמפיין בוואטסאפ (חד-פעמי)',
+        ]);
+
+        $items = [
+            [
+                'name' => 'TOURISM-SALES — +' . number_format(self::WA_ADDON_MESSAGES_PER_PACK) . ' הודעות קמפיין בוואטסאפ (חד-פעמי)',
+                'quantity' => $totals['packs'],
+                'price' => $unitGross,
+                'vat_type' => 0,
+            ],
+        ];
+
+        $itemsSum = round($unitGross * $totals['packs'], 2);
+        if (abs($totals['total'] - $itemsSum) > 0) {
+            $items = [
+                [
+                    'name' => 'TOURISM-SALES — +' . number_format($messages) . ' הודעות קמפיין בוואטסאפ (חד-פעמי)',
+                    'quantity' => 1,
+                    'price' => $totals['total'],
+                    'vat_type' => 0,
+                ],
+            ];
+        }
+
+        $payload = [
+            'payment_page_uid' => (string) config('payplus.payment_page_uid'),
+            'charge_method' => 1, // One-time immediate charge (תשלום חד-פעמי)
+            'amount' => $totals['total'],
+            'currency_code' => $totals['currency'],
+            'sendEmailApproval' => true,
+            'sendEmailFailure' => true,
+            'initial_invoice' => $issueInvoice,
+            'refURL_callback' => route('payplus.webhook'),
+            'refURL_success' => route('payplus.success', ['invoice' => $invoice->id, 'addon' => 1]),
+            'refURL_failure' => route('payplus.failure', ['invoice' => $invoice->id]),
+            'more_info' => (string) $tenant->id,
+            'more_info_2' => 'wa_addon',
+            'more_info_3' => 'one_time',
+            'more_info_4' => (string) $messages,
+            'more_info_5' => (string) $invoice->id,
+            'customer' => array_filter([
+                'customer_name' => $tenant->name,
+                'email' => $tenant->email,
+                'phone' => $tenant->phone,
+            ]),
+            'items' => $items,
+        ];
+
+        try {
+            $response = $this->httpClient()
+                ->post($this->getBaseUrl() . '/PaymentPages/generateLink', $payload);
+
+            $json = $response->json();
+            $paymentLink = data_get($json, 'data.payment_page_link');
+            $pageRequestUid = data_get($json, 'data.page_request_uid');
+
+            if (! $response->successful() || blank($paymentLink)) {
+                $debugError = $this->extractApiError($json, $response->body());
+                Log::warning('PayPlus one-time WA addon generateLink failed', [
+                    'tenant_id' => $tenant->id,
+                    'status' => $response->status(),
+                    'error' => $debugError,
+                    'body' => $json ?: $response->body(),
+                ]);
+
+                $invoice->update([
+                    'status' => SubscriptionInvoice::STATUS_FAILED,
+                    'raw_payload' => is_array($json) ? $json : ['raw' => $response->body()],
+                ]);
+
+                return [
+                    'ok' => false,
+                    'error' => __('ui.payplus_link_error'),
+                    'debug_error' => $debugError,
+                ];
+            }
+
+            $invoice->update([
+                'payplus_page_request_uid' => $pageRequestUid,
+                'raw_payload' => is_array($json) ? $json : null,
+            ]);
+
+            return [
+                'ok' => true,
+                'payment_url' => (string) $paymentLink,
+                'page_request_uid' => (string) $pageRequestUid,
+                'invoice' => $invoice->fresh(),
+            ];
+        } catch (\Throwable $e) {
+            Log::error('PayPlus one-time WA addon generateLink exception: ' . $e->getMessage(), [
+                'tenant_id' => $tenant->id,
+            ]);
+
+            return [
+                'ok' => false,
+                'error' => __('ui.payplus_link_error'),
+                'debug_error' => $e->getMessage(),
+            ];
+        }
+    }
+
     /**
      * Generate a PayPlus secure credit-card update link for an existing recurring standing order.
      *
@@ -471,10 +632,10 @@ class PayPlusService
         $statusCode = (string) ($tx['status_code'] ?? $dataNode['status_code'] ?? '');
         $isApproved = $statusCode === '000';
 
-        $moreInfo = (array) ($tx['more_info'] ?? $dataNode);
         $tenantId = (int) ($tx['more_info'] ?? $dataNode['more_info'] ?? 0);
-        $planId = (int) ($tx['more_info_2'] ?? $dataNode['more_info_2'] ?? 0);
-        $cycle = (string) ($tx['more_info_3'] ?? $dataNode['more_info_3'] ?? 'monthly');
+        $moreInfo2Raw = (string) ($tx['more_info_2'] ?? $dataNode['more_info_2'] ?? '');
+        $planId = is_numeric($moreInfo2Raw) ? (int) $moreInfo2Raw : 0;
+        $cycleRaw = (string) ($tx['more_info_3'] ?? $dataNode['more_info_3'] ?? 'monthly');
         $extraSeats = (int) ($tx['more_info_4'] ?? $dataNode['more_info_4'] ?? 0);
         $invoiceId = (int) ($tx['more_info_5'] ?? $dataNode['more_info_5'] ?? 0);
 
@@ -526,11 +687,15 @@ class PayPlusService
             return null;
         }
 
+        $isWaAddon = ($moreInfo2Raw === 'wa_addon')
+            || ($cycleRaw === 'one_time' && $invoice?->billing_cycle === 'one_time');
         $plan = ($planId > 0 ? Plan::find($planId) : null) ?: $invoice?->plan ?: $tenant->plan;
-        $cycle = in_array($cycle, ['monthly', 'yearly'], true) ? $cycle : ($tenant->payplus_billing_cycle ?: 'monthly');
+        $cycle = $isWaAddon
+            ? 'one_time'
+            : (in_array($cycleRaw, ['monthly', 'yearly'], true) ? $cycleRaw : ($tenant->payplus_billing_cycle ?: 'monthly'));
 
         return DB::transaction(function () use (
-            $invoice, $tenant, $plan, $cycle, $extraSeats, $isApproved,
+            $invoice, $tenant, $plan, $cycle, $extraSeats, $isApproved, $isWaAddon,
             $transactionUid, $pageRequestUid, $recurringUid, $customerUid,
             $amount, $currency, $cardLast4, $invoiceNumber, $invoiceUrl, $payload
         ) {
@@ -540,7 +705,6 @@ class PayPlusService
             $vatAmount = $invoice?->vat_amount ? (float) $invoice->vat_amount : round($total - $subtotal, 2);
 
             if (! $invoice) {
-                // Subsequent recurring charge — create a fresh invoice record!
                 $invoice = SubscriptionInvoice::create([
                     'tenant_id' => $tenant->id,
                     'plan_id' => $plan?->id,
@@ -551,13 +715,15 @@ class PayPlusService
                     'vat_amount' => $vatAmount,
                     'total_amount' => $total,
                     'currency' => $currency,
-                    'extra_seats' => $extraSeats ?: (int) $tenant->extra_seats,
+                    'extra_seats' => $isWaAddon ? 0 : ($extraSeats ?: (int) $tenant->extra_seats),
                     'payplus_page_request_uid' => $pageRequestUid ?: null,
                     'payplus_transaction_uid' => $transactionUid ?: null,
-                    'payplus_recurring_uid' => $recurringUid ?: $tenant->payplus_recurring_uid,
+                    'payplus_recurring_uid' => $isWaAddon ? null : ($recurringUid ?: $tenant->payplus_recurring_uid),
                     'payplus_invoice_number' => $invoiceNumber ?: null,
                     'payplus_invoice_url' => $invoiceUrl ?: null,
-                    'description' => ($plan?->getLocalizedName('he') ?? 'מנוי') . ' — חידוש הוראת קבע',
+                    'description' => $isWaAddon
+                        ? ('חבילת +' . number_format(max(self::WA_ADDON_MESSAGES_PER_PACK, $extraSeats)) . ' הודעות קמפיין בוואטסאפ (חד-פעמי)')
+                        : (($plan?->getLocalizedName('he') ?? 'מנוי') . ' — חידוש הוראת קבע'),
                     'paid_at' => $isApproved ? now() : null,
                     'raw_payload' => $payload,
                 ]);
@@ -565,12 +731,32 @@ class PayPlusService
                 $invoice->update([
                     'status' => $isApproved ? SubscriptionInvoice::STATUS_PAID : SubscriptionInvoice::STATUS_FAILED,
                     'payplus_transaction_uid' => $transactionUid ?: $invoice->payplus_transaction_uid,
-                    'payplus_recurring_uid' => $recurringUid ?: $invoice->payplus_recurring_uid,
+                    'payplus_recurring_uid' => $isWaAddon ? $invoice->payplus_recurring_uid : ($recurringUid ?: $invoice->payplus_recurring_uid),
                     'payplus_invoice_number' => $invoiceNumber ?: $invoice->payplus_invoice_number,
                     'payplus_invoice_url' => $invoiceUrl ?: $invoice->payplus_invoice_url,
                     'paid_at' => $isApproved ? now() : $invoice->paid_at,
                     'raw_payload' => $payload,
                 ]);
+            }
+
+            if ($isWaAddon) {
+                if ($isApproved) {
+                    $messagesToAdd = $extraSeats >= self::WA_ADDON_MESSAGES_PER_PACK
+                        ? $extraSeats
+                        : max(
+                            self::WA_ADDON_MESSAGES_PER_PACK,
+                            (int) round(($subtotal / self::WA_ADDON_NET_PRICE_PER_PACK) * self::WA_ADDON_MESSAGES_PER_PACK),
+                        );
+
+                    $tenant->update([
+                        'extra_whatsapp_campaign_quota' => (int) $tenant->extra_whatsapp_campaign_quota + $messagesToAdd,
+                        'subscription_amount' => ((float) $tenant->subscription_amount) + $total,
+                    ]);
+
+                    $this->notifyWhatsAppAddonSuccess($tenant, $invoice, $messagesToAdd);
+                }
+
+                return $invoice->fresh();
             }
 
             if ($isApproved) {
@@ -691,6 +877,84 @@ class PayPlusService
 
             try {
                 $webPush->sendToUser($owner, $agentTitle, $agentBody, url: '/agent/billing-and-invoices', tag: 'payplus-agent-paid-' . $invoice->id);
+            } catch (\Throwable) {
+            }
+        }
+    }
+
+    protected function notifyWhatsAppAddonSuccess(Tenant $tenant, SubscriptionInvoice $invoice, int $messagesAdded): void
+    {
+        $webPush = app(WebPushService::class);
+        $amountStr = $invoice->getCurrencySymbol() . number_format((float) $invoice->total_amount, 2);
+
+        $adminTitle = __('ui.wa_addon_admin_paid_title', ['tenant' => $tenant->name, 'messages' => number_format($messagesAdded)]);
+        $adminBody = __('ui.wa_addon_admin_paid_body', [
+            'messages' => number_format($messagesAdded),
+            'amount' => $amountStr,
+            'invoice' => $invoice->payplus_invoice_number ?: '#' . $invoice->id,
+        ]);
+
+        $invoiceAdminUrl = '/admin/subscription-invoices';
+        try {
+            $invoiceAdminUrl = SubscriptionInvoiceResource::getUrl('index', panel: 'admin');
+        } catch (\Throwable) {
+        }
+
+        foreach (User::where('role', 'super_admin')->get() as $admin) {
+            Notification::make()
+                ->title($adminTitle)
+                ->body($adminBody)
+                ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                ->success()
+                ->actions([
+                    NotificationAction::make('view_invoices')
+                        ->label(__('ui.subscription_invoices'))
+                        ->url($invoiceAdminUrl)
+                        ->button(),
+                ])
+                ->sendToDatabase($admin);
+
+            try {
+                $webPush->sendToUser($admin, $adminTitle, $adminBody, url: $invoiceAdminUrl, tag: 'wa-addon-paid-' . $invoice->id);
+            } catch (\Throwable) {
+            }
+
+            try {
+                app(AdminAlertMailService::class)->sendToAdmin(
+                    admin: $admin,
+                    subject: $adminTitle,
+                    body: $adminBody,
+                    badge: __('ui.admin_alert_badge_payment'),
+                    details: [
+                        __('ui.agency_name') => $tenant->name,
+                        __('ui.wa_addon_messages_col') => '+' . number_format($messagesAdded),
+                        __('ui.amount') => $amountStr,
+                        __('ui.payplus_invoice_no') => $invoice->payplus_invoice_number ?: '#' . $invoice->id,
+                    ],
+                    actionLabel: __('ui.subscription_invoices'),
+                    actionUrl: $invoiceAdminUrl,
+                    tone: 'success',
+                );
+            } catch (\Throwable) {
+            }
+        }
+
+        $agentTitle = __('ui.wa_addon_agent_paid_title', ['messages' => number_format($messagesAdded)]);
+        $agentBody = __('ui.wa_addon_agent_paid_body', [
+            'messages' => number_format($messagesAdded),
+            'amount' => $amountStr,
+        ]);
+
+        foreach (User::where('tenant_id', $tenant->id)->where('role', 'agent')->where('agency_role', User::AGENCY_ROLE_OWNER)->get() as $owner) {
+            Notification::make()
+                ->title($agentTitle)
+                ->body($agentBody)
+                ->icon('heroicon-o-check-circle')
+                ->success()
+                ->sendToDatabase($owner);
+
+            try {
+                $webPush->sendToUser($owner, $agentTitle, $agentBody, url: '/agent/billing-and-invoices', tag: 'wa-addon-agent-paid-' . $invoice->id);
             } catch (\Throwable) {
             }
         }

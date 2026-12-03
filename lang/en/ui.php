@@ -1605,4 +1605,14 @@ return [
     'admin_stop_standing_order_btn' => 'Stop Standing Order',
     'admin_stop_standing_order_confirm' => 'Stop recurring billing for :tenant? Access remains active until the current expiry date.',
     'admin_stop_standing_order_done' => 'Standing order stopped and marked as cancelled.',
+    // One-time WhatsApp quota add-on payment
+    'wa_addon_messages_unit' => 'messages',
+    'wa_addon_pay_onetime_btn' => 'One-Time Payment',
+    'wa_addon_return_success_title' => 'Message Pack Payment Received!',
+    'wa_addon_return_success_body' => 'Your extra WhatsApp quota is being credited automatically and your invoice will appear here shortly.',
+    'wa_addon_admin_paid_title' => 'WhatsApp Pack Purchased (+:messages): :tenant',
+    'wa_addon_admin_paid_body' => 'Received one-time payment of :amount for +:messages WhatsApp messages (Invoice :invoice).',
+    'wa_addon_agent_paid_title' => '+:messages WhatsApp Messages Added!',
+    'wa_addon_agent_paid_body' => 'Your one-time payment of :amount was approved and :messages extra messages are ready to use.',
+    'wa_addon_messages_col' => 'Messages Added',
 ];

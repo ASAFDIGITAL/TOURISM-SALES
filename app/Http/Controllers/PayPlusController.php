@@ -55,6 +55,38 @@ class PayPlusController extends Controller
         return redirect()->away($result['payment_url']);
     }
 
+    public function checkoutAddon(Request $request, PayPlusService $payPlus): RedirectResponse
+    {
+        $user = $request->user();
+        $tenant = $user?->getActiveTenant();
+
+        abort_unless($user && $tenant && ($user->isAgencyOwner() || $user->isSuperAdmin()), 403);
+
+        $validated = $request->validate([
+            'packs' => ['nullable', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        $packs = (int) ($validated['packs'] ?? 1);
+        $result = $payPlus->createWhatsAppAddonPaymentLink($tenant, $packs);
+
+        if (! ($result['ok'] ?? false) || empty($result['payment_url'])) {
+            $body = (string) ($result['error'] ?? __('ui.payplus_not_configured'));
+            if ($user->isSuperAdmin() && filled($result['debug_error'] ?? null)) {
+                $body .= ' [' . $result['debug_error'] . ']';
+            }
+
+            Notification::make()
+                ->title(__('ui.payplus_checkout_unavailable_title'))
+                ->body($body)
+                ->warning()
+                ->send();
+
+            return redirect('/agent/billing-and-invoices');
+        }
+
+        return redirect()->away((string) $result['payment_url']);
+    }
+
     public function updateCard(Request $request, PayPlusService $payPlus): RedirectResponse
     {
         $user = $request->user();
@@ -134,11 +166,13 @@ class PayPlusController extends Controller
         ]);
     }
 
-    public function success(): RedirectResponse
+    public function success(Request $request): RedirectResponse
     {
+        $isAddon = (bool) $request->query('addon');
+
         Notification::make()
-            ->title(__('ui.payplus_return_success_title'))
-            ->body(__('ui.payplus_return_success_body'))
+            ->title($isAddon ? __('ui.wa_addon_return_success_title') : __('ui.payplus_return_success_title'))
+            ->body($isAddon ? __('ui.wa_addon_return_success_body') : __('ui.payplus_return_success_body'))
             ->success()
             ->send();
 

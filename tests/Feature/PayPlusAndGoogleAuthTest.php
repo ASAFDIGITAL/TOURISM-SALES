@@ -342,4 +342,117 @@ class PayPlusAndGoogleAuthTest extends TestCase
             ->assertRedirect('/agent/billing-and-invoices');
         $this->assertSame($ticketsBefore + 1, \App\Models\SupportTicket::where('tenant_id', $tenant->id)->count());
     }
+
+    public function test_one_time_whatsapp_addon_payment_and_automatic_quota_credit(): void
+    {
+        config()->set('payplus.env', 'sandbox');
+        config()->set('payplus.api_key', 'test-api-key');
+        config()->set('payplus.secret_key', 'test-secret-key');
+        config()->set('payplus.payment_page_uid', 'page-uid-123');
+        config()->set('payplus.vat_rate', 18);
+
+        $admin = User::create([
+            'name' => 'Addon Admin',
+            'email' => 'addon-admin@payplus.test',
+            'password' => Hash::make('password123'),
+            'role' => 'super_admin',
+        ]);
+
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $originalExpiry = now()->addDays(20)->toDateString();
+        $tenant = Tenant::create([
+            'name' => 'Desert Oasis Travel',
+            'email' => 'oasis@travel.test',
+            'phone' => '0505551234',
+            'status' => 'active',
+            'is_trial' => false,
+            'expires_at' => $originalExpiry,
+            'plan_id' => $pro->id,
+            'payplus_recurring_uid' => 'rec-keep-me',
+            'payplus_status' => 'active',
+            'extra_whatsapp_campaign_quota' => 0,
+            'currency' => 'ILS',
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'Oasis Owner',
+            'email' => 'owner@oasis.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $tenant->id,
+        ]);
+
+        Http::fake([
+            'restapidev.payplus.co.il/api/v1.0/PaymentPages/generateLink' => Http::response([
+                'results' => ['status' => 'success', 'code' => 0],
+                'data' => [
+                    'page_request_uid' => 'req-wa-addon-500',
+                    'payment_page_link' => 'https://payments.payplus.co.il/onetime/req-wa-addon-500',
+                ],
+            ], 200),
+        ]);
+
+        // 1. Agent clicks 1-time PayPlus purchase for 1 pack (+500 messages = 50 + 18% VAT = 59.00 ILS)
+        $this->actingAs($owner)
+            ->post(route('payplus.addon'), ['packs' => 1])
+            ->assertRedirect('https://payments.payplus.co.il/onetime/req-wa-addon-500');
+
+        Http::assertSent(function ($request) {
+            return $request['charge_method'] === 1
+                && (float) $request['amount'] === 59.0
+                && $request['more_info_2'] === 'wa_addon'
+                && $request['more_info_3'] === 'one_time'
+                && $request['more_info_4'] === '500';
+        });
+
+        $invoice = SubscriptionInvoice::where('tenant_id', $tenant->id)->latest('id')->firstOrFail();
+        $this->assertSame('one_time', $invoice->billing_cycle);
+        $this->assertEquals(50.00, (float) $invoice->subtotal_amount);
+        $this->assertEquals(59.00, (float) $invoice->total_amount);
+
+        // 2. PayPlus signed webhook confirms one-time payment -> auto-credits +500 messages without touching recurring sub!
+        $webhookPayload = [
+            'transaction' => [
+                'uid' => 'tx-addon-500-001',
+                'payment_page_request_uid' => 'req-wa-addon-500',
+                'status_code' => '000',
+                'amount' => 59.00,
+                'currency' => 'ILS',
+                'more_info' => (string) $tenant->id,
+                'more_info_2' => 'wa_addon',
+                'more_info_3' => 'one_time',
+                'more_info_4' => '500',
+                'more_info_5' => (string) $invoice->id,
+            ],
+            'invoice' => [
+                'number' => 'INV-WA-500',
+                'original_doc_url' => 'https://invoices.payplus.co.il/doc/INV-WA-500.pdf',
+            ],
+        ];
+
+        $raw = json_encode($webhookPayload);
+        $sig = base64_encode(hash_hmac('sha256', $raw, 'test-secret-key', true));
+
+        $this->call('POST', '/webhooks/payplus', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_USER_AGENT' => 'PayPlus',
+            'HTTP_HASH' => $sig,
+        ], $raw)->assertOk()->assertJson(['ok' => true]);
+
+        $tenant->refresh();
+        $invoice->refresh();
+
+        $this->assertSame(500, (int) $tenant->extra_whatsapp_campaign_quota);
+        $this->assertSame($originalExpiry, \Carbon\Carbon::parse($tenant->expires_at)->toDateString());
+        $this->assertSame('rec-keep-me', $tenant->payplus_recurring_uid);
+        $this->assertSame('active', $tenant->payplus_status);
+        $this->assertSame(SubscriptionInvoice::STATUS_PAID, $invoice->status);
+        $this->assertSame('INV-WA-500', $invoice->payplus_invoice_number);
+        $this->assertGreaterThanOrEqual(1, $admin->notifications()->count());
+        $this->assertGreaterThanOrEqual(1, $owner->notifications()->count());
+    }
 }
