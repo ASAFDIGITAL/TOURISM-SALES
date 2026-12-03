@@ -498,6 +498,11 @@ class Tenant extends Model
         return filled($this->payplus_recurring_uid) && $this->payplus_status === 'active';
     }
 
+    public function hasAcceptedTerms(): bool
+    {
+        return $this->terms_accepted_at !== null;
+    }
+
     /**
      * Earliest paid subscription activation date (excluding one-time add-on packs).
      */

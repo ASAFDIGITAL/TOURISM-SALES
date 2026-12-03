@@ -595,4 +595,84 @@ class PayPlusAndGoogleAuthTest extends TestCase
             ->assertDontSee('SUPER SECRET CUSTOMER 999')
             ->assertSee(__('ui.trial_locked_data_notice'));
     }
+
+    public function test_existing_unaccepted_agency_must_accept_terms_once_before_entering_agent_panel(): void
+    {
+        config()->set('app.enforce_terms_gate', true);
+        Plan::ensureDefaultPlansExist();
+        $pro = Plan::where('slug', 'pro')->firstOrFail();
+
+        $legacyTenant = Tenant::create([
+            'name' => 'Legacy Tours Ltd',
+            'email' => 'legacy@tours.test',
+            'phone' => '050-6667788',
+            'status' => 'active',
+            'is_trial' => false,
+            'expires_at' => now()->addDays(20)->toDateString(),
+            'plan_id' => $pro->id,
+            'terms_accepted_at' => null,
+            'currency' => 'ILS',
+            'language' => 'he',
+        ]);
+
+        $owner = User::create([
+            'name' => 'Legacy Owner',
+            'email' => 'owner@legacy.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_OWNER,
+            'tenant_id' => $legacyTenant->id,
+        ]);
+
+        $staff = User::create([
+            'name' => 'Legacy Staff',
+            'email' => 'staff@legacy.test',
+            'password' => Hash::make('password123'),
+            'role' => 'agent',
+            'agency_role' => User::AGENCY_ROLE_STAFF,
+            'tenant_id' => $legacyTenant->id,
+        ]);
+
+        // Unaccepted agency is redirected from /agent and /agent/customers to /agent/accept-terms
+        $this->actingAs($owner)
+            ->get('/agent')
+            ->assertRedirect(route('agent.terms.accept.show'));
+
+        $this->actingAs($owner)
+            ->get('/agent/customers')
+            ->assertRedirect(route('agent.terms.accept.show'));
+
+        // Staff sees owner-only message and cannot sign on behalf of agency owner
+        $this->actingAs($staff)
+            ->get(route('agent.terms.accept.show'))
+            ->assertOk()
+            ->assertSee(__('ui.terms_gate_owner_only_notice'));
+
+        $this->actingAs($staff)
+            ->post(route('agent.terms.accept.store'), ['accept_terms' => '1'])
+            ->assertForbidden();
+
+        // Owner sees full terms screen and MUST check the acceptance box
+        $this->actingAs($owner)
+            ->get(route('agent.terms.accept.show'))
+            ->assertOk()
+            ->assertSee(__('ui.legal_terms_h3'));
+
+        $this->actingAs($owner)
+            ->post(route('agent.terms.accept.store'), [])
+            ->assertSessionHasErrors('accept_terms');
+
+        // Once owner checks and submits, terms_accepted_at & IP are saved and /agent unlocks!
+        $this->actingAs($owner)
+            ->post(route('agent.terms.accept.store'), ['accept_terms' => '1'])
+            ->assertRedirect('/agent');
+
+        $legacyTenant->refresh();
+        $this->assertNotNull($legacyTenant->terms_accepted_at);
+        $this->assertNotEmpty($legacyTenant->terms_accepted_ip);
+
+        $this->actingAs($owner)
+            ->get('/agent')
+            ->assertOk();
+    }
 }

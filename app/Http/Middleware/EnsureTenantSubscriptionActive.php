@@ -17,18 +17,23 @@ class EnsureTenantSubscriptionActive
             return $next($request);
         }
 
-        // Always allow logout, language switch, locked paywall page, and PayPlus checkout/return routes
+        // Always allow logout, language switch, locked paywall page, terms gate, and PayPlus checkout/return routes
         if (
             $request->routeIs(
                 'filament.agent.auth.logout',
                 'agent.subscription.locked',
+                'agent.terms.accept.show',
+                'agent.terms.accept.store',
                 'payplus.checkout',
                 'payplus.success',
                 'payplus.failure',
                 'locale.switch',
+                'legal.terms',
+                'legal.privacy',
             )
             || $request->is('agent/logout')
             || $request->is('agent/subscription-required')
+            || $request->is('agent/accept-terms')
         ) {
             return $next($request);
         }
@@ -40,17 +45,29 @@ class EnsureTenantSubscriptionActive
 
         $isLocked = $tenant->needsPaymentPaywall() || $tenant->status !== 'active';
 
-        if (! $isLocked) {
-            return $next($request);
+        if ($isLocked) {
+            if ($request->expectsJson() || $request->is('agent/whatsapp-health-check') || $request->is('aviation/*') || $request->is('push/*')) {
+                return response()->json([
+                    'message' => __('ui.trial_locked_server_error'),
+                    'locked' => true,
+                ], 403);
+            }
+
+            return redirect()->route('agent.subscription.locked');
         }
 
-        if ($request->expectsJson() || $request->is('agent/whatsapp-health-check') || $request->is('aviation/*') || $request->is('push/*')) {
-            return response()->json([
-                'message' => __('ui.trial_locked_server_error'),
-                'locked' => true,
-            ], 403);
+        // One-time mandatory Terms of Service gate for existing agencies who registered before terms enforcement
+        if (config('app.enforce_terms_gate', true) && ! $tenant->hasAcceptedTerms()) {
+            if ($request->expectsJson() || $request->is('agent/whatsapp-health-check') || $request->is('aviation/*') || $request->is('push/*')) {
+                return response()->json([
+                    'message' => __('ui.must_accept_terms_error'),
+                    'terms_required' => true,
+                ], 403);
+            }
+
+            return redirect()->route('agent.terms.accept.show');
         }
 
-        return redirect()->route('agent.subscription.locked');
+        return $next($request);
     }
 }

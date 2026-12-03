@@ -1636,4 +1636,10 @@ return [
     'admin_terms_status_col' => 'Terms Accepted',
     'admin_terms_accepted' => 'Accepted',
     'admin_terms_not_accepted' => 'Not Accepted',
+    // One-time Terms of Service acceptance gate for existing agencies
+    'terms_gate_badge' => 'One-Time Terms Approval',
+    'terms_gate_title' => 'Please Accept the Updated Terms of Service',
+    'terms_gate_subtitle' => 'Hello :agency, we updated our Terms of Service and subscription policy. Please review and accept once to continue using your workspace.',
+    'terms_gate_submit_btn' => 'I Accept the Terms & Continue to Workspace',
+    'terms_gate_owner_only_notice' => 'Your agency owner must sign in and accept the updated Terms of Service once before workspace access resumes.',
 ];

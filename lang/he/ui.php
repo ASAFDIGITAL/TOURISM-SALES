@@ -1636,4 +1636,10 @@ return [
     'admin_terms_status_col' => 'אישור תנאי שימוש',
     'admin_terms_accepted' => 'אושר',
     'admin_terms_not_accepted' => 'טרם אושר',
+    // One-time Terms of Service acceptance gate for existing agencies
+    'terms_gate_badge' => 'אישור תנאי שימוש חד-פעמי',
+    'terms_gate_title' => 'נדרש אישור תנאי השימוש להמשך כניסה למערכת',
+    'terms_gate_subtitle' => 'שלום :agency, עדכנו את תנאי השימוש ומדיניות המנויים. אנא קרא ואשר פעם אחת כדי להמשיך לעבוד במערכת.',
+    'terms_gate_submit_btn' => 'אני מאשר/ת את תנאי השימוש והמשך למערכת',
+    'terms_gate_owner_only_notice' => 'בעל הסוכנות נדרש להתחבר ולאשר את תנאי השימוש המעודכנים פעם אחת לפני המשך הגישה למערכת.',
 ];

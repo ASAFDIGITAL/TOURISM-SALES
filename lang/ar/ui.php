@@ -1634,4 +1634,10 @@ return [
     'admin_terms_status_col' => 'الموافقة على الشروط',
     'admin_terms_accepted' => 'تمت الموافقة',
     'admin_terms_not_accepted' => 'لم يوافق بعد',
+    // One-time Terms of Service acceptance gate for existing agencies
+    'terms_gate_badge' => 'موافقة لمرة واحدة على الشروط',
+    'terms_gate_title' => 'مطلوب الموافقة على شروط الاستخدام للمتابعة',
+    'terms_gate_subtitle' => 'مرحباً :agency، قمنا بتحديث شروط الاستخدام وسياسة الاشتراكات. يرجى القراءة والموافقة مرة واحدة لمتابعة استخدام النظام.',
+    'terms_gate_submit_btn' => 'أوافق على شروط الاستخدام والمتابعة للنظام',
+    'terms_gate_owner_only_notice' => 'يجب على صاحب الوكالة تسجيل الدخول والموافقة على شروط الاستخدام المحدثة مرة واحدة قبل استئناف الوصول للنظام.',
 ];

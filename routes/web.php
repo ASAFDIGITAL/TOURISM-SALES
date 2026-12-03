@@ -151,6 +151,56 @@ Route::middleware(['auth', SetLocaleMiddleware::class])->get('/agent/subscriptio
     ]);
 })->name('agent.subscription.locked');
 
+Route::middleware(['auth', SetLocaleMiddleware::class])->group(function () {
+    Route::get('/agent/accept-terms', function () {
+        $user = auth()->user();
+        if (! $user) {
+            return redirect('/agent/login');
+        }
+        if ($user->isSuperAdmin()) {
+            return redirect('/agent');
+        }
+
+        $tenant = $user->getActiveTenant();
+        if (! $tenant || $tenant->hasAcceptedTerms()) {
+            return redirect('/agent');
+        }
+
+        if ($tenant->needsPaymentPaywall() || $tenant->status !== 'active') {
+            return redirect()->route('agent.subscription.locked');
+        }
+
+        $locale = in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he';
+
+        return view('auth.accept-terms', [
+            'tenant' => $tenant,
+            'isOwner' => $user->isAgencyOwner(),
+            'locale' => $locale,
+            'isRtl' => in_array($locale, ['he', 'ar'], true),
+        ]);
+    })->name('agent.terms.accept.show');
+
+    Route::post('/agent/accept-terms', function (\Illuminate\Http\Request $request) {
+        $user = $request->user();
+        $tenant = $user?->getActiveTenant();
+
+        abort_unless($user && $tenant && $user->isAgencyOwner(), 403);
+
+        $request->validate([
+            'accept_terms' => ['accepted'],
+        ], [
+            'accept_terms.accepted' => __('ui.must_accept_terms_error'),
+        ]);
+
+        $tenant->update([
+            'terms_accepted_at' => now(),
+            'terms_accepted_ip' => (string) $request->ip(),
+        ]);
+
+        return redirect('/agent');
+    })->name('agent.terms.accept.store');
+});
+
 Route::middleware(['auth', \App\Http\Middleware\EnsureTenantSubscriptionActive::class])->get('/agent/whatsapp-health-check', function (\App\Services\EvolutionWhatsAppService $wa) {
     $tenant = auth()->user()?->getActiveTenant();
     if (! $tenant) {
