@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhooks/payplus',
             'webhooks/upay',
+            'webhooks/leads/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

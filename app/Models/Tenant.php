@@ -34,6 +34,7 @@ class Tenant extends Model
         'whatsapp_connected_at',
         'welcome_whatsapp_sent_at',
         'inactive_24h_whatsapp_sent_at',
+        'leads_webhook_token',
         'is_trial',
         'trial_ends_at',
         'trial_drip_steps_sent',
@@ -84,6 +85,24 @@ class Tenant extends Model
     public function coupon(): BelongsTo
     {
         return $this->belongsTo(Coupon::class);
+    }
+
+    public function getOrCreateLeadsWebhookToken(): string
+    {
+        if (blank($this->leads_webhook_token)) {
+            $this->leads_webhook_token = 'ag_' . \Illuminate\Support\Str::random(36);
+            $this->saveQuietly();
+        }
+
+        return (string) $this->leads_webhook_token;
+    }
+
+    public function rotateLeadsWebhookToken(): string
+    {
+        $this->leads_webhook_token = 'ag_' . \Illuminate\Support\Str::random(36);
+        $this->saveQuietly();
+
+        return (string) $this->leads_webhook_token;
     }
 
     public function isLifetime(): bool

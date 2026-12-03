@@ -15,6 +15,11 @@ use App\Http\Controllers\UPayController;
 use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/webhooks/leads/{token}', [\App\Http\Controllers\LeadWebhookController::class, 'ingest'])
+    ->where('token', '[A-Za-z0-9_\-]+')
+    ->middleware('throttle:120,1')
+    ->name('webhooks.leads.ingest');
+
 // Public Marketing Landing Page, Self-Registration & Legal Pages
 Route::middleware([SetLocaleMiddleware::class])->group(function () {
     Route::get('/', [LandingController::class, 'index'])->name('landing');
