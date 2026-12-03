@@ -176,6 +176,20 @@ class TenantResource extends Resource
                             ->maxLength(500)
                             ->visible(fn (\Filament\Forms\Get $get): bool => $get('subscription_type') !== 'lifetime')
                             ->columnSpanFull(),
+                        Forms\Components\Placeholder::make('terms_audit_proof')
+                            ->label(__('ui.admin_terms_status_col'))
+                            ->visible(fn (?Tenant $record): bool => $record !== null)
+                            ->content(function (?Tenant $record): string {
+                                if (! $record || ! $record->terms_accepted_at) {
+                                    return '✕ ' . __('ui.admin_terms_not_accepted');
+                                }
+
+                                $dateStr = $record->terms_accepted_at->format('d/m/Y H:i');
+                                $ipStr = filled($record->terms_accepted_ip) ? " · IP: {$record->terms_accepted_ip}" : '';
+
+                                return '✓ ' . __('ui.admin_terms_accepted') . " ({$dateStr}{$ipStr})";
+                            })
+                            ->columnSpanFull(),
                     ])->columns(2),
                 Forms\Components\Section::make(__('ui.reminders_permissions_section'))
                     ->description(__('ui.reminders_permissions_desc'))
@@ -370,6 +384,22 @@ class TenantResource extends Resource
                         'suspended' => 'warning',
                         'closed' => 'danger',
                     }),
+                Tables\Columns\TextColumn::make('terms_accepted_at')
+                    ->label(__('ui.admin_terms_status_col'))
+                    ->state(fn (Tenant $record): string => $record->terms_accepted_at
+                        ? ('✓ ' . __('ui.admin_terms_accepted'))
+                        : ('✕ ' . __('ui.admin_terms_not_accepted')))
+                    ->description(function (Tenant $record): ?string {
+                        if (! $record->terms_accepted_at) {
+                            return null;
+                        }
+                        $date = $record->terms_accepted_at->format('d/m/Y H:i');
+
+                        return filled($record->terms_accepted_ip) ? "{$date} · {$record->terms_accepted_ip}" : $date;
+                    })
+                    ->badge()
+                    ->color(fn (Tenant $record): string => $record->terms_accepted_at ? 'success' : 'danger')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('joined_at')
                     ->label(__('ui.joined_at'))
                     ->date()
@@ -427,6 +457,23 @@ class TenantResource extends Resource
                         'cancelled' => __('ui.payplus_status_cancelled'),
                         'past_due' => __('ui.payplus_status_past_due'),
                     ]),
+                Tables\Filters\SelectFilter::make('terms_acceptance')
+                    ->label(__('ui.admin_terms_status_col'))
+                    ->options([
+                        'accepted' => __('ui.admin_terms_accepted'),
+                        'not_accepted' => __('ui.admin_terms_not_accepted'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        if ($value === 'accepted') {
+                            return $query->whereNotNull('terms_accepted_at');
+                        }
+                        if ($value === 'not_accepted') {
+                            return $query->whereNull('terms_accepted_at');
+                        }
+
+                        return $query;
+                    }),
                 Tables\Filters\SelectFilter::make('wa_connection')
                     ->label(__('ui.wa_status_col'))
                     ->options([

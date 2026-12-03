@@ -1631,4 +1631,7 @@ return [
     'cancel_locked_first_month_title' => 'لا يمكن الإلغاء خلال الشهر الأول',
     'cancel_locked_first_month_body' => 'الاشتراك المدفوع غير قابل للإلغاء وبدون استرداد مالي خلال الشهر الأول. سيتاح إيقاف التجديد التلقائي اعتباراً من :date.',
     'cancel_locked_until_short' => 'الإلغاء متاح من :date',
+    'admin_terms_status_col' => 'الموافقة على الشروط',
+    'admin_terms_accepted' => 'تمت الموافقة',
+    'admin_terms_not_accepted' => 'لم يوافق بعد',
 ];

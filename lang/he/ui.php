@@ -1633,4 +1633,7 @@ return [
     'cancel_locked_first_month_title' => 'לא ניתן לבטל מנוי במהלך החודש הראשון',
     'cancel_locked_first_month_body' => 'מנוי ששולם אינו ניתן לביטול וללא החזר כספי במהלך החודש הראשון. אפשרות עצירת החידוש האוטומטי תיפתח החל מ-:date.',
     'cancel_locked_until_short' => 'ביטול זמין החל מ-:date',
+    'admin_terms_status_col' => 'אישור תנאי שימוש',
+    'admin_terms_accepted' => 'אושר',
+    'admin_terms_not_accepted' => 'טרם אושר',
 ];

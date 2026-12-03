@@ -1633,4 +1633,7 @@ return [
     'cancel_locked_first_month_title' => 'Cancellation Locked During First Month',
     'cancel_locked_first_month_body' => 'Paid subscriptions are non-refundable and cannot be cancelled during the first month. Auto-renewal cancellation unlocks on :date.',
     'cancel_locked_until_short' => 'Cancel unlocks :date',
+    'admin_terms_status_col' => 'Terms Accepted',
+    'admin_terms_accepted' => 'Accepted',
+    'admin_terms_not_accepted' => 'Not Accepted',
 ];
