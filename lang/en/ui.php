@@ -1556,4 +1556,5 @@ return [
     'crm_lead_view_customer' => 'View Customer',
     'crm_lead_view_agency' => 'View Agency',
     'crm_lead_all_tab' => 'All',
+    'created_at' => 'Created At',
 ];
