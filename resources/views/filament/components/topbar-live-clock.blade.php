@@ -24,9 +24,30 @@
         },
         tick() {
             const now = new Date();
-            this.dayLabel = this.days[now.getDay()] || '';
-            this.dateText = this.pad(now.getDate()) + '/' + this.pad(now.getMonth() + 1) + '/' + now.getFullYear();
-            this.timeText = this.pad(now.getHours()) + ':' + this.pad(now.getMinutes()) + ':' + this.pad(now.getSeconds());
+            try {
+                const parts = new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'Asia/Jerusalem',
+                    weekday: 'short',
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false,
+                }).formatToParts(now);
+                const get = (type) => (parts.find((p) => p.type === type) || {}).value || '';
+                const wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+                const wdIdx = wdMap[get('weekday')];
+                this.dayLabel = this.days[wdIdx !== undefined ? wdIdx : now.getDay()] || '';
+                this.dateText = get('day') + '/' + get('month') + '/' + get('year');
+                const hh = get('hour') === '24' ? '00' : get('hour');
+                this.timeText = hh + ':' + get('minute') + ':' + get('second');
+            } catch (e) {
+                this.dayLabel = this.days[now.getDay()] || '';
+                this.dateText = this.pad(now.getDate()) + '/' + this.pad(now.getMonth() + 1) + '/' + now.getFullYear();
+                this.timeText = this.pad(now.getHours()) + ':' + this.pad(now.getMinutes()) + ':' + this.pad(now.getSeconds());
+            }
         },
         init() {
             this.tick();
