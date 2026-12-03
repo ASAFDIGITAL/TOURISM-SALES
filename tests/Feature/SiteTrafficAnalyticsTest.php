@@ -33,6 +33,13 @@ class SiteTrafficAnalyticsTest extends TestCase
         ])->get('/register?utm_source=facebook&utm_campaign=fb_summer_2026')
             ->assertOk();
 
+        // 1b. Instagram in-app ad click (also carries fbclid!) must be classified accurately as Instagram
+        $this->withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Instagram 312.0.0.21.114',
+            'Referer' => 'https://l.instagram.com/',
+        ])->get('/?fbclid=IwAR999888')
+            ->assertOk();
+
         // 2. Facebook link-preview bot MUST be ignored (no fake visitor inflation!)
         $this->withHeaders([
             'User-Agent' => 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
@@ -45,11 +52,12 @@ class SiteTrafficAnalyticsTest extends TestCase
             ->get('/')
             ->assertOk();
 
-        $this->assertSame(2, SiteVisit::count());
-        $this->assertSame(1, SiteVisit::distinct('visitor_hash')->count('visitor_hash'));
+        $this->assertSame(3, SiteVisit::count());
+        $this->assertSame(2, SiteVisit::distinct('visitor_hash')->count('visitor_hash'));
         $this->assertSame(2, SiteVisit::where('source', 'facebook')->count());
+        $this->assertSame(1, SiteVisit::where('source', 'instagram')->count());
         $this->assertSame(2, SiteVisit::where('utm_campaign', 'fb_summer_2026')->count());
-        $this->assertSame(2, SiteVisit::where('device', 'mobile')->count());
+        $this->assertSame(3, SiteVisit::where('device', 'mobile')->count());
 
         // 4. Admin Dashboard shows Visitors Today KPI & dedicated Traffic Analytics page renders campaign stats
         $this->actingAs($admin)

@@ -66,7 +66,7 @@ class TrackSiteVisit
         $utmCampaign = $this->cleanParam($request->query('utm_campaign'), 120);
         $referrer = $this->cleanReferrer((string) $request->headers->get('referer', ''));
 
-        $source = $this->detectSource($request, $utmSource, $referrer);
+        $source = $this->detectSource($request, $utmSource, $referrer, $ua);
         $device = $this->detectDevice($ua);
         $locale = in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he';
 
@@ -112,16 +112,32 @@ class TrackSiteVisit
         return mb_substr($raw, 0, 255);
     }
 
-    protected function detectSource(Request $request, ?string $utmSource, ?string $referrer): string
+    protected function detectSource(Request $request, ?string $utmSource, ?string $referrer, string $ua = ''): string
     {
         $utm = strtolower((string) $utmSource);
         $ref = strtolower((string) $referrer);
+        $uaLower = strtolower($ua);
 
-        if ($request->has('fbclid') || str_contains($utm, 'facebook') || $utm === 'fb' || str_contains($ref, 'facebook.com') || str_contains($ref, 'fb.com') || str_contains($ref, 'fb.me')) {
-            return 'facebook';
-        }
-        if (str_contains($utm, 'instagram') || $utm === 'ig' || str_contains($ref, 'instagram.com')) {
+        // Check Instagram BEFORE fbclid because Instagram Ads also append fbclid!
+        if (
+            str_contains($utm, 'instagram')
+            || $utm === 'ig'
+            || str_contains($ref, 'instagram.com')
+            || str_contains($uaLower, 'instagram')
+        ) {
             return 'instagram';
+        }
+        if (
+            $request->has('fbclid')
+            || str_contains($utm, 'facebook')
+            || $utm === 'fb'
+            || str_contains($ref, 'facebook.com')
+            || str_contains($ref, 'fb.com')
+            || str_contains($ref, 'fb.me')
+            || str_contains($uaLower, 'fban')
+            || str_contains($uaLower, 'fbav')
+        ) {
+            return 'facebook';
         }
         if ($request->has('gclid') || str_contains($utm, 'google') || str_contains($ref, 'google.')) {
             return 'google';
@@ -129,7 +145,7 @@ class TrackSiteVisit
         if (str_contains($utm, 'whatsapp') || $utm === 'wa' || str_contains($ref, 'whatsapp') || str_contains($ref, 'wa.me')) {
             return 'whatsapp';
         }
-        if ($request->has('ttclid') || str_contains($utm, 'tiktok') || str_contains($ref, 'tiktok.com')) {
+        if ($request->has('ttclid') || str_contains($utm, 'tiktok') || str_contains($ref, 'tiktok.com') || str_contains($uaLower, 'tiktok')) {
             return 'tiktok';
         }
         if ($utm !== '' || $ref !== '') {
