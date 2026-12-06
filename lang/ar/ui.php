@@ -1723,4 +1723,17 @@ return [
     'crm_lead_template_preview_label' => 'معاينة القالب',
     'crm_lead_bulk_personalize_note' => 'سيتلقى كل ليد الرسالة مخصصة باسمه واسم وكالته تلقائياً.',
     'crm_lead_bulk_send_done' => 'انتهى الإرسال: تم إرسال :sent · فشل :failed',
+    // Excel / CSV Leads Import
+    'crm_lead_import_excel_btn' => 'استيراد من إكسل / CSV',
+    'crm_lead_import_excel_title' => 'استيراد قائمة ليدز من ملف إكسل (.xlsx / .csv)',
+    'crm_lead_import_excel_desc' => 'ارفع ملف إكسل أو CSV بالعربية أو العبرية أو الإنجليزية (بما في ذلك تصدير فيسبوك). يتعرف النظام على الأعمدة تلقائياً ويعيد الصفر في بداية رقم الهاتف.',
+    'crm_lead_import_submit_btn' => 'استيراد الليدز الآن',
+    'crm_lead_import_file_label' => 'ملف إكسل (.xlsx) أو CSV',
+    'crm_lead_import_file_helper' => 'الأعمدة المدعومة: الاسم، اسم الوكالة، الهاتف، البريد الإلكتروني، المصدر، الحملة، ملاحظات (يعمل حتى بدون صف عناوين).',
+    'crm_lead_import_default_source' => 'المصدر الافتراضي (إن لم يُذكر بالملف)',
+    'crm_lead_import_skip_duplicates' => 'تخطي الأرقام المكررة تلقائياً',
+    'crm_lead_download_sample_btn' => 'تحميل ملف نموذج لإكسل',
+    'crm_lead_import_failed' => 'تعذر قراءة الملف. يرجى التأكد أنه ملف .xlsx أو .csv صالح.',
+    'crm_lead_import_success_title' => 'تم استيراد :count ليد جديد بنجاح!',
+    'crm_lead_import_success_body' => 'مكرر تم تخطيه: :duplicates · صفوف بدون هاتف/بريد: :invalid',
 ];

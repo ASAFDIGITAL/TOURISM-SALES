@@ -1725,4 +1725,17 @@ return [
     'crm_lead_template_preview_label' => 'תצוגה מקדימה של התבנית',
     'crm_lead_bulk_personalize_note' => 'כל ליד יקבל את ההודעה מותאמת אישית עם השם שלו ושם הסוכנות שלו.',
     'crm_lead_bulk_send_done' => 'השליחה הסתיימה: נשלחו :sent · נכשלו :failed',
+    // Excel / CSV Leads Import
+    'crm_lead_import_excel_btn' => 'ייבוא מאקסל / CSV',
+    'crm_lead_import_excel_title' => 'ייבוא רשימת לידים מקובץ אקסל (.xlsx / .csv)',
+    'crm_lead_import_excel_desc' => 'העלה קובץ אקסל או CSV בעברית, ערבית או אנגלית (כולל ייצוא לידים מפייסבוק). המערכת מזהה את העמודות ומשחזרת אוטומטית את ה-0 בתחילת מספר הטלפון.',
+    'crm_lead_import_submit_btn' => 'ייבא לידים עכשיו',
+    'crm_lead_import_file_label' => 'קובץ אקסל (.xlsx) או CSV',
+    'crm_lead_import_file_helper' => 'עמודות נתמכות: שם, שם סוכנות, טלפון, אימייל, מקור, קמפיין, הערות (עובד גם בלי שורת כותרת).',
+    'crm_lead_import_default_source' => 'מקור ברירת מחדל (אם לא צוין בקובץ)',
+    'crm_lead_import_skip_duplicates' => 'דלג על כפילויות לפי מספר טלפון',
+    'crm_lead_download_sample_btn' => 'הורד קובץ דוגמה לאקסל',
+    'crm_lead_import_failed' => 'לא הצלחנו לקרוא את הקובץ. ודא שמדובר בקובץ .xlsx או .csv תקין.',
+    'crm_lead_import_success_title' => 'יובאו בהצלחה :count לידים חדשים!',
+    'crm_lead_import_success_body' => 'דולגו כפילויות: :duplicates · שורות ללא טלפון/מייל: :invalid',
 ];

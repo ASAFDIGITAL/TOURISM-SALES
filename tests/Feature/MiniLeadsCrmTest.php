@@ -342,4 +342,88 @@ class MiniLeadsCrmTest extends TestCase
         $this->assertSame('972527654321', $sentMessages[1]['number']);
         $this->assertStringContainsString('أحمد سعيد', $sentMessages[1]['text']);
     }
+
+    public function test_leads_spreadsheet_importer_reads_xlsx_and_csv_restores_leading_zero_and_skips_duplicates(): void
+    {
+        $importer = app(\App\Services\LeadsSpreadsheetImportService::class);
+
+        // 1. Create a real .xlsx file (ZipArchive with sharedStrings + sheet1) where Excel stripped the leading 0!
+        $xlsxPath = sys_get_temp_dir() . '/test_leads_' . uniqid() . '.xlsx';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($xlsxPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE));
+
+        $sharedStringsXml = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="7" uniqueCount="7">'
+            . '<si><t>שם</t></si>'
+            . '<si><t>שם סוכנות</t></si>'
+            . '<si><t>טלפון</t></si>'
+            . '<si><t>אימייל</t></si>'
+            . '<si><t>דניאל אברהם</t></si>'
+            . '<si><t>נופי ארץ תיירות</t></si>'
+            . '<si><t>dani@nofey.co.il</t></si>'
+            . '</sst>';
+
+        $sheetXml = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<sheetData>'
+            . '<row r="1">'
+            . '<c r="A1" t="s"><v>0</v></c>'
+            . '<c r="B1" t="s"><v>1</v></c>'
+            . '<c r="C1" t="s"><v>2</v></c>'
+            . '<c r="D1" t="s"><v>3</v></c>'
+            . '</row>'
+            . '<row r="2">'
+            . '<c r="A2" t="s"><v>4</v></c>'
+            . '<c r="B2" t="s"><v>5</v></c>'
+            . '<c r="C2"><v>501234567</v></c>'
+            . '<c r="D2" t="s"><v>6</v></c>'
+            . '</row>'
+            . '</sheetData>'
+            . '</worksheet>';
+
+        $zip->addFromString('xl/sharedStrings.xml', $sharedStringsXml);
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+        $zip->close();
+
+        try {
+            $res1 = $importer->import($xlsxPath, tenantId: null, defaultSource: Lead::SOURCE_FACEBOOK, defaultSourceDetail: 'Excel Batch 1');
+            $this->assertSame(1, $res1['imported']);
+            $this->assertSame(0, $res1['skipped_duplicates']);
+
+            $imported = Lead::whereNull('tenant_id')->firstOrFail();
+            $this->assertSame('דניאל אברהם', $imported->name);
+            $this->assertSame('נופי ארץ תיירות', $imported->agency_name);
+            $this->assertSame('0501234567', $imported->phone); // Leading zero restored!
+            $this->assertSame('dani@nofey.co.il', $imported->email);
+            $this->assertSame(Lead::SOURCE_FACEBOOK, $imported->source);
+            $this->assertSame('Excel Batch 1', $imported->source_detail);
+
+            // Re-importing the exact same file skips duplicates automatically!
+            $res2 = $importer->import($xlsxPath, tenantId: null, skipDuplicates: true);
+            $this->assertSame(0, $res2['imported']);
+            $this->assertSame(1, $res2['skipped_duplicates']);
+        } finally {
+            @unlink($xlsxPath);
+        }
+
+        // 2. CSV with Arabic headers & semicolon delimiter + Arabic-Indic digits
+        $csvPath = sys_get_temp_dir() . '/test_leads_' . uniqid() . '.csv';
+        file_put_contents($csvPath, "\xEF\xBB\xBFالاسم;اسم الوكالة;الهاتف;المصدر\nسامي خطيب;النجوم للسياحة;٠٥٤-٩٨٧٦٥٤٣;انستغرام\n");
+
+        try {
+            $resCsv = $importer->import($csvPath, tenantId: null);
+            $this->assertSame(1, $resCsv['imported']);
+            $arLead = Lead::where('name', 'سامي خطيب')->firstOrFail();
+            $this->assertSame('النجوم للسياحة', $arLead->agency_name);
+            $this->assertSame('054-9876543', $arLead->phone);
+            $this->assertSame(Lead::SOURCE_INSTAGRAM, $arLead->source);
+        } finally {
+            @unlink($csvPath);
+        }
+
+        // 3. Sample CSV template builds cleanly in Hebrew, Arabic & English
+        $this->assertStringContainsString('שם סוכנות', $importer->buildSampleCsv(true, 'he'));
+        $this->assertStringContainsString('اسم الوكالة', $importer->buildSampleCsv(true, 'ar'));
+        $this->assertStringContainsString('Destination', $importer->buildSampleCsv(false, 'en'));
+    }
 }

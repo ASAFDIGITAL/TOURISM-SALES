@@ -1725,4 +1725,17 @@ return [
     'crm_lead_template_preview_label' => 'Template Preview',
     'crm_lead_bulk_personalize_note' => 'Each lead will receive the message personalized with their name and agency.',
     'crm_lead_bulk_send_done' => 'Done: :sent sent · :failed failed',
+    // Excel / CSV Leads Import
+    'crm_lead_import_excel_btn' => 'Import Excel / CSV',
+    'crm_lead_import_excel_title' => 'Import Leads List from Excel (.xlsx / .csv)',
+    'crm_lead_import_excel_desc' => 'Upload any Excel (.xlsx) or CSV file in Hebrew, Arabic, or English (including Facebook Lead Ads exports). Columns are auto-detected and leading zeros on Israeli phones are restored automatically.',
+    'crm_lead_import_submit_btn' => 'Import Leads Now',
+    'crm_lead_import_file_label' => 'Excel (.xlsx) or CSV File',
+    'crm_lead_import_file_helper' => 'Supported columns: Name, Agency Name, Phone, Email, Source, Campaign, Notes (works even without a header row).',
+    'crm_lead_import_default_source' => 'Default Source (if not in file)',
+    'crm_lead_import_skip_duplicates' => 'Skip duplicate phone numbers automatically',
+    'crm_lead_download_sample_btn' => 'Download Sample Excel Template',
+    'crm_lead_import_failed' => 'Could not read the uploaded file. Please upload a valid .xlsx or .csv file.',
+    'crm_lead_import_success_title' => 'Successfully imported :count new leads!',
+    'crm_lead_import_success_body' => 'Skipped duplicates: :duplicates · Rows without phone/email: :invalid',
 ];
