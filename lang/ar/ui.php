@@ -1736,4 +1736,5 @@ return [
     'crm_lead_import_failed' => 'تعذر قراءة الملف. يرجى التأكد أنه ملف .xlsx أو .csv صالح.',
     'crm_lead_import_success_title' => 'تم استيراد :count ليد جديد بنجاح!',
     'crm_lead_import_success_body' => 'مكرر تم تخطيه: :duplicates · صفوف بدون هاتف/بريد: :invalid',
+    'city' => 'المدينة',
 ];

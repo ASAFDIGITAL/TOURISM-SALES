@@ -78,6 +78,9 @@ class LeadResource extends Resource
                         Forms\Components\TextInput::make('agency_name')
                             ->label(__('ui.agency_name_label'))
                             ->maxLength(255),
+                        Forms\Components\TextInput::make('city')
+                            ->label(__('ui.city'))
+                            ->maxLength(120),
                         Forms\Components\TextInput::make('phone')
                             ->label(__('ui.phone'))
                             ->tel()
@@ -128,8 +131,15 @@ class LeadResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('ui.name'))
                     ->description(fn (Lead $record): ?string => trim(($record->agency_name ? $record->agency_name . ' · ' : '') . ($record->phone ?: $record->email ?: '')) ?: null)
-                    ->searchable(['name', 'agency_name', 'phone', 'email'])
+                    ->searchable(['name', 'agency_name', 'city', 'phone', 'email'])
                     ->weight('bold'),
+                Tables\Columns\TextColumn::make('city')
+                    ->label(__('ui.city'))
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('source')
                     ->label(__('ui.crm_lead_source'))
                     ->formatStateUsing(fn (?string $state): string => Lead::sourceOptions()[$state] ?? (string) $state)
@@ -156,6 +166,17 @@ class LeadResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('city')
+                    ->label(__('ui.city'))
+                    ->options(fn (): array => Lead::query()
+                        ->whereNull('tenant_id')
+                        ->whereNotNull('city')
+                        ->where('city', '!=', '')
+                        ->distinct()
+                        ->orderBy('city')
+                        ->pluck('city', 'city')
+                        ->all())
+                    ->searchable(),
                 Tables\Filters\SelectFilter::make('status')
                     ->label(__('ui.crm_lead_status'))
                     ->options(Lead::statusOptions()),
@@ -338,6 +359,7 @@ class LeadResource extends Resource
                                 'owner_name' => $record->name,
                                 'email' => $record->email,
                                 'phone' => $record->phone,
+                                'address' => $record->city ?: null,
                                 'status' => 'active',
                                 'subscription_type' => 'recurring',
                                 'plan_id' => $plan?->id,

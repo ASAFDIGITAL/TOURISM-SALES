@@ -1738,4 +1738,5 @@ return [
     'crm_lead_import_failed' => 'לא הצלחנו לקרוא את הקובץ. ודא שמדובר בקובץ .xlsx או .csv תקין.',
     'crm_lead_import_success_title' => 'יובאו בהצלחה :count לידים חדשים!',
     'crm_lead_import_success_body' => 'דולגו כפילויות: :duplicates · שורות ללא טלפון/מייל: :invalid',
+    'city' => 'עיר',
 ];

@@ -1738,4 +1738,5 @@ return [
     'crm_lead_import_failed' => 'Could not read the uploaded file. Please upload a valid .xlsx or .csv file.',
     'crm_lead_import_success_title' => 'Successfully imported :count new leads!',
     'crm_lead_import_success_body' => 'Skipped duplicates: :duplicates · Rows without phone/email: :invalid',
+    'city' => 'City',
 ];

@@ -27,13 +27,30 @@ class LeadsSpreadsheetImportService
 
         // Detect header row & column mapping
         $firstRow = $rows[0];
-        $map = $this->detectColumnMap($firstRow);
+        $map = $this->detectColumnMap($firstRow, isAdmin: $tenantId === null);
         $hasHeader = ! empty($map);
+
+        // Track informative extra columns (e.g. "עיר", "דירוג Google", "כתובת") so no useful info is lost into thin air!
+        $extraNoteColumns = [];
+        if ($hasHeader) {
+            $mappedIndexes = array_values($map);
+            foreach ($firstRow as $colIdx => $headerLabel) {
+                $cleanLabel = trim((string) $headerLabel);
+                if ($cleanLabel === '' || in_array($colIdx, $mappedIndexes, true)) {
+                    continue;
+                }
+                $lower = mb_strtolower($cleanLabel);
+                if (in_array($lower, ['#', 'no', 'no.', 'id', 'index', 'מס', "מס'", 'מספר'], true)) {
+                    continue;
+                }
+                $extraNoteColumns[$colIdx] = $cleanLabel;
+            }
+        }
 
         $dataRows = $hasHeader ? array_slice($rows, 1) : $rows;
 
-        // Preload existing normalized phone digits in this scope for fast duplicate skipping
-        $existingPhones = [];
+        // Preload existing leads by normalized phone digits in this scope for duplicate detection & missing-field backfill
+        $existingByPhone = [];
         if ($skipDuplicates) {
             $query = Lead::query();
             if ($tenantId === null) {
@@ -41,10 +58,10 @@ class LeadsSpreadsheetImportService
             } else {
                 $query->where('tenant_id', $tenantId);
             }
-            foreach ($query->pluck('phone') as $p) {
-                $digits = $this->phoneCompareKey((string) $p);
-                if ($digits !== '') {
-                    $existingPhones[$digits] = true;
+            foreach ($query->get(['id', 'phone', 'city', 'notes']) as $existingLead) {
+                $digits = $this->phoneCompareKey((string) $existingLead->phone);
+                if ($digits !== '' && ! isset($existingByPhone[$digits])) {
+                    $existingByPhone[$digits] = $existingLead;
                 }
             }
         }
@@ -66,6 +83,7 @@ class LeadsSpreadsheetImportService
 
             $name = trim((string) ($parsed['name'] ?? ''));
             $agencyName = trim((string) ($parsed['agency_name'] ?? ''));
+            $city = trim((string) ($parsed['city'] ?? ''));
             $rawPhone = trim((string) ($parsed['phone'] ?? ''));
             $email = trim((string) ($parsed['email'] ?? ''));
 
@@ -81,20 +99,46 @@ class LeadsSpreadsheetImportService
                 $name = $agencyName !== '' ? $agencyName : ($phone !== '' ? $phone : $email);
             }
 
+            $noteParts = [];
+            $baseNotes = trim((string) ($parsed['notes'] ?? ''));
+            if ($baseNotes !== '') {
+                $noteParts[] = $baseNotes;
+            }
+            foreach ($extraNoteColumns as $colIdx => $colLabel) {
+                $val = trim((string) ($row[$colIdx] ?? ''));
+                if ($val !== '') {
+                    $noteParts[] = "{$colLabel}: {$val}";
+                }
+            }
+            $notes = ! empty($noteParts) ? implode(' | ', $noteParts) : null;
+
             if ($skipDuplicates && $phone !== '') {
                 $key = $this->phoneCompareKey($phone);
-                if ($key !== '' && isset($existingPhones[$key])) {
+                if ($key !== '' && isset($existingByPhone[$key])) {
+                    $existing = $existingByPhone[$key];
+                    if ($existing instanceof Lead) {
+                        $backfill = [];
+                        if (blank($existing->city) && $city !== '') {
+                            $backfill['city'] = mb_substr($city, 0, 120);
+                        }
+                        if (blank($existing->notes) && $notes !== null) {
+                            $backfill['notes'] = $notes;
+                        }
+                        if ($backfill !== []) {
+                            $existing->update($backfill);
+                        }
+                    }
                     $skippedDuplicates++;
                     continue;
                 }
                 if ($key !== '') {
-                    $existingPhones[$key] = true;
+                    $existingByPhone[$key] = true;
                 }
             }
 
             $source = $this->resolveSource((string) ($parsed['source'] ?? ''), $defaultSource);
             $sourceDetail = trim((string) ($parsed['source_detail'] ?? '')) ?: $defaultSourceDetail;
-            $notes = trim((string) ($parsed['notes'] ?? '')) ?: null;
+
             $destination = trim((string) ($parsed['destination'] ?? '')) ?: null;
             $budget = $this->parseNumeric($parsed['budget'] ?? null);
             $passengers = $this->parseInt($parsed['passengers'] ?? null);
@@ -103,6 +147,7 @@ class LeadsSpreadsheetImportService
                 'tenant_id' => $tenantId,
                 'name' => mb_substr($name, 0, 255),
                 'agency_name' => $agencyName !== '' ? mb_substr($agencyName, 0, 255) : null,
+                'city' => $city !== '' ? mb_substr($city, 0, 120) : null,
                 'phone' => $phone !== '' ? mb_substr($phone, 0, 60) : null,
                 'email' => ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) ? strtolower(mb_substr($email, 0, 255)) : null,
                 'status' => Lead::STATUS_NEW,
@@ -135,19 +180,19 @@ class LeadsSpreadsheetImportService
 
         if ($isAdmin) {
             $headers = match ($locale) {
-                'ar' => ['الاسم', 'اسم الوكالة', 'الهاتف', 'البريد الإلكتروني', 'المصدر', 'الحملة', 'ملاحظات'],
-                'en' => ['Name', 'Agency Name', 'Phone', 'Email', 'Source', 'Campaign', 'Notes'],
-                default => ['שם', 'שם סוכנות', 'טלפון', 'אימייל', 'מקור', 'קמפיין', 'הערות'],
+                'ar' => ['الاسم', 'اسم الوكالة', 'المدينة', 'الهاتف', 'البريد الإلكتروني', 'المصدر', 'الحملة', 'ملاحظات'],
+                'en' => ['Name', 'Agency Name', 'City', 'Phone', 'Email', 'Source', 'Campaign', 'Notes'],
+                default => ['שם', 'שם סוכנות', 'עיר', 'טלפון', 'אימייל', 'מקור', 'קמפיין', 'הערות'],
             };
             $sample1 = match ($locale) {
-                'ar' => ['أحمد خليل', 'سفريات النجوم', '050-1234567', 'ahmad@stars-travel.com', 'facebook', 'حملة فيسبوك', 'مهتم بعرض توضيحي'],
-                'en' => ['David Cohen', 'Skyline Travel', '050-1234567', 'david@skyline.com', 'facebook', 'FB Launch', 'Interested in Pro plan'],
-                default => ['דניאל כהן', 'סקיי ליין תיירות', '050-1234567', 'daniel@skyline.co.il', 'facebook', 'קמפיין פייסבוק', 'מעוניין בהדגמה'],
+                'ar' => ['أحمد خليل', 'سفريات النجوم', 'سخنين', '050-1234567', 'ahmad@stars-travel.com', 'facebook', 'حملة فيسبوك', 'مهتم بعرض توضيحي'],
+                'en' => ['David Cohen', 'Skyline Travel', 'Sakhnin', '050-1234567', 'david@skyline.com', 'facebook', 'FB Launch', 'Interested in Pro plan'],
+                default => ['דניאל כהן', 'סקיי ליין תיירות', 'סכנין', '050-1234567', 'daniel@skyline.co.il', 'facebook', 'קמפיין פייסבוק', 'מעוניין בהדגמה'],
             };
             $sample2 = match ($locale) {
-                'ar' => ['سارة منصور', 'الرحلات الذهبية', '052-9876543', 'sara@golden-tours.com', 'instagram', 'حملة انستغرام', '3 موظفين'],
-                'en' => ['Sara Levi', 'Golden Tours', '052-9876543', 'sara@goldentours.com', 'instagram', 'IG Campaign', '3 agents'],
-                default => ['מיכל לוי', 'גולדן טורס', '052-9876543', 'michal@goldentours.co.il', 'instagram', 'קמפיין אינסטגרם', '3 עובדים במשרד'],
+                'ar' => ['سارة منصور', 'الرحلات الذهبية', 'عرابة', '052-9876543', 'sara@golden-tours.com', 'instagram', 'حملة انستغرام', '3 موظفين'],
+                'en' => ['Sara Levi', 'Golden Tours', 'Arraba', '052-9876543', 'sara@goldentours.com', 'instagram', 'IG Campaign', '3 agents'],
+                default => ['מיכל לוי', 'גולדן טורס', 'עראבה', '052-9876543', 'michal@goldentours.co.il', 'instagram', 'קמפיין אינסטגרם', '3 עובדים במשרד'],
             };
         } else {
             $headers = match ($locale) {
@@ -371,20 +416,24 @@ class LeadsSpreadsheetImportService
      * @param  array<int, string>  $headerRow
      * @return array<string, int>
      */
-    protected function detectColumnMap(array $headerRow): array
+    protected function detectColumnMap(array $headerRow, bool $isAdmin = false): array
     {
         $aliases = [
             'name' => ['name', 'full_name', 'fullname', 'full name', 'contact', 'lead', 'lead_name', 'owner', 'owner_name', 'שם', 'שם מלא', 'שם הלקוח', 'שם בעל הסוכנות', 'איש קשר', 'الاسم', 'الاسم الكامل', 'اسم العميل', 'اسم'],
             'agency_name' => ['agency', 'agency_name', 'agency name', 'company', 'company_name', 'business', 'office', 'סוכנות', 'שם סוכנות', 'שם הסוכנות', 'עסק', 'שם העסק', 'חברה', 'משרד', 'الوكالة', 'اسم الوكالة', 'الشركة', 'اسم الشركة', 'المكتب'],
+            'city' => ['city', 'town', 'location', 'area', 'address', 'עיר', 'יישוב', 'ישוב', 'אזור', 'כתובת', 'المدينة', 'البلدة', 'المنطقة', 'العنوان', 'مدينة'],
             'phone' => ['phone', 'phone_number', 'phone number', 'mobile', 'cell', 'tel', 'telephone', 'whatsapp', 'טלפון', 'נייד', 'פלאפון', 'מספר טלפון', 'וואטסאפ', 'الهاتف', 'رقم الهاتف', 'جوال', 'رقم الجوال', 'موبايل', 'واتساب', 'هاتف'],
             'email' => ['email', 'e-mail', 'mail', 'email_address', 'אימייל', 'מייל', 'דוא"ל', 'דואל', 'כתובת מייל', 'البريد', 'البريد الإلكتروني', 'ايميل', 'إيميل'],
             'source' => ['source', 'channel', 'platform', 'lead_source', 'מקור', 'ערוץ', 'פלטפורמה', 'المصدر', 'القناة'],
             'source_detail' => ['source_detail', 'campaign', 'campaign_name', 'ad', 'ad_name', 'קמפיין', 'שם קמפיין', 'מודעה', 'פירוט מקור', 'الحملة', 'اسم الحملة'],
-            'destination' => ['destination', 'dest', 'country', 'city', 'יעד', 'מדינה', 'الوجهة', 'الدولة'],
-            'budget' => ['budget', 'price', 'amount', 'תקציב', 'מחיר', 'الميزانية', 'السعر'],
-            'passengers' => ['passengers', 'passengers_count', 'pax', 'travelers', 'guests', 'נוסעים', 'מספר נוסעים', 'אנשים', 'المسافرين', 'عدد المسافرين'],
             'notes' => ['notes', 'note', 'comment', 'comments', 'message', 'details', 'הערות', 'הערה', 'הודעה', 'פרטים', 'ملاحظات', 'ملاحظة', 'تفاصيل'],
         ];
+
+        if (! $isAdmin) {
+            $aliases['destination'] = ['destination', 'dest', 'country', 'city', 'יעד', 'מדינה', 'الوجهة', 'الدولة'];
+            $aliases['budget'] = ['budget', 'price', 'amount', 'תקציב', 'מחיר', 'الميزانية', 'السعر'];
+            $aliases['passengers'] = ['passengers', 'passengers_count', 'pax', 'travelers', 'guests', 'נוסעים', 'מספר נוסעים', 'אנשים', 'المسافرين', 'عدد المسافرين'];
+        }
 
         $map = [];
         foreach ($headerRow as $idx => $rawHeader) {

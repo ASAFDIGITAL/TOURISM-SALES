@@ -35,6 +35,7 @@ class Lead extends Model
         'assigned_user_id',
         'name',
         'agency_name',
+        'city',
         'phone',
         'email',
         'status',

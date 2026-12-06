@@ -406,17 +406,25 @@ class MiniLeadsCrmTest extends TestCase
             @unlink($xlsxPath);
         }
 
-        // 2. CSV with Arabic headers & semicolon delimiter + Arabic-Indic digits
+        // 2. CSV with Arabic headers including City (المدينة) & semicolon delimiter + Arabic-Indic digits
         $csvPath = sys_get_temp_dir() . '/test_leads_' . uniqid() . '.csv';
-        file_put_contents($csvPath, "\xEF\xBB\xBFالاسم;اسم الوكالة;الهاتف;المصدر\nسامي خطيب;النجوم للسياحة;٠٥٤-٩٨٧٦٥٤٣;انستغرام\n");
+        file_put_contents($csvPath, "\xEF\xBB\xBFالاسم;اسم الوكالة;المدينة;الهاتف;المصدر\nسامي خطيب;النجوم للسياحة;سخنين;٠٥٤-٩٨٧٦٥٤٣;انستغرام\n");
 
         try {
             $resCsv = $importer->import($csvPath, tenantId: null);
             $this->assertSame(1, $resCsv['imported']);
             $arLead = Lead::where('name', 'سامي خطيب')->firstOrFail();
             $this->assertSame('النجوم للسياحة', $arLead->agency_name);
+            $this->assertSame('سخنين', $arLead->city);
             $this->assertSame('054-9876543', $arLead->phone);
             $this->assertSame(Lead::SOURCE_INSTAGRAM, $arLead->source);
+
+            // Re-uploading when an existing lead had empty city backfills city without creating a duplicate!
+            $arLead->update(['city' => null]);
+            $resBackfill = $importer->import($csvPath, tenantId: null, skipDuplicates: true);
+            $this->assertSame(0, $resBackfill['imported']);
+            $this->assertSame(1, $resBackfill['skipped_duplicates']);
+            $this->assertSame('سخنين', $arLead->fresh()->city);
         } finally {
             @unlink($csvPath);
         }
