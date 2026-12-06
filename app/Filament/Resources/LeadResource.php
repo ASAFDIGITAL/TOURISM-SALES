@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AdminTenantAutomationService;
 use App\Services\EvolutionWhatsAppService;
+use App\Services\LeadOutreachTemplatesService;
 use App\Services\ReminderRuleEngine;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -163,16 +164,112 @@ class LeadResource extends Resource
                     ->options(Lead::sourceOptions()),
             ])
             ->actions([
-                Tables\Actions\Action::make('whatsapp')
-                    ->label(__('ui.crm_lead_open_whatsapp'))
+                Tables\Actions\Action::make('send_whatsapp_template')
+                    ->label(__('ui.crm_lead_send_template_btn'))
                     ->icon('heroicon-o-chat-bubble-left-right')
                     ->color('success')
                     ->visible(fn (Lead $record): bool => filled($record->phone))
-                    ->url(function (Lead $record): string {
-                        $norm = app(EvolutionWhatsAppService::class)->normalizePhone((string) $record->phone);
+                    ->modalHeading(fn (Lead $record): string => __('ui.crm_lead_send_template_title', ['name' => $record->name]))
+                    ->modalWidth('xl')
+                    ->form(function (Lead $record): array {
+                        $templates = app(LeadOutreachTemplatesService::class);
+                        $wa = app(EvolutionWhatsAppService::class);
+                        $adminConnected = $wa->isAdminConnected();
+                        $defaultLocale = in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he';
+                        $defaultTemplate = LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM;
 
-                        return 'https://wa.me/' . $norm;
-                    }, shouldOpenInNewTab: true),
+                        return [
+                            Forms\Components\Select::make('language')
+                                ->label(__('ui.send_welcome_wa_language'))
+                                ->options([
+                                    'he' => 'עברית (Hebrew)',
+                                    'ar' => 'العربية (Arabic)',
+                                    'en' => 'English',
+                                ])
+                                ->default($defaultLocale)
+                                ->live()
+                                ->afterStateUpdated(function (?string $state, \Filament\Forms\Get $get, \Filament\Forms\Set $set) use ($record, $templates): void {
+                                    $lang = $state ?: 'he';
+                                    $tpl = (string) ($get('template') ?: LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM);
+                                    $set('message', $templates->render($tpl, $record, $lang));
+                                })
+                                ->required(),
+                            Forms\Components\Select::make('template')
+                                ->label(__('ui.crm_lead_choose_template'))
+                                ->options(fn (\Filament\Forms\Get $get): array => $templates->getTemplateOptions((string) ($get('language') ?: $defaultLocale)))
+                                ->default($defaultTemplate)
+                                ->live()
+                                ->afterStateUpdated(function (?string $state, \Filament\Forms\Get $get, \Filament\Forms\Set $set) use ($record, $templates): void {
+                                    $lang = (string) ($get('language') ?: 'he');
+                                    $tpl = $state ?: LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM;
+                                    $set('message', $templates->render($tpl, $record, $lang));
+                                })
+                                ->required(),
+                            Forms\Components\Textarea::make('message')
+                                ->label(__('ui.send_welcome_wa_message_label'))
+                                ->default($templates->render($defaultTemplate, $record, $defaultLocale))
+                                ->rows(12)
+                                ->required(),
+                            Forms\Components\Radio::make('delivery_mode')
+                                ->label(__('ui.crm_lead_delivery_mode'))
+                                ->options([
+                                    'direct' => $adminConnected
+                                        ? __('ui.crm_lead_delivery_direct_connected')
+                                        : __('ui.crm_lead_delivery_direct_disconnected'),
+                                    'wa_web' => __('ui.crm_lead_delivery_wa_web'),
+                                ])
+                                ->default($adminConnected ? 'direct' : 'wa_web')
+                                ->required(),
+                            Forms\Components\Toggle::make('mark_contacted')
+                                ->label(__('ui.crm_lead_mark_contacted_toggle'))
+                                ->default($record->status === Lead::STATUS_NEW),
+                        ];
+                    })
+                    ->action(function (Lead $record, array $data) {
+                        $wa = app(EvolutionWhatsAppService::class);
+                        $message = trim((string) ($data['message'] ?? ''));
+                        $mode = (string) ($data['delivery_mode'] ?? 'direct');
+
+                        if ($mode === 'wa_web') {
+                            if (! empty($data['mark_contacted']) && $record->status === Lead::STATUS_NEW) {
+                                $record->update(['status' => Lead::STATUS_CONTACTED]);
+                            }
+
+                            $norm = $wa->normalizePhone((string) $record->phone);
+
+                            return redirect()->away('https://api.whatsapp.com/send?phone=' . $norm . '&text=' . rawurlencode($message));
+                        }
+
+                        if (! $wa->isAdminConnected()) {
+                            Notification::make()
+                                ->warning()
+                                ->title(__('ui.send_welcome_wa_admin_not_connected'))
+                                ->send();
+
+                            return null;
+                        }
+
+                        $res = $wa->sendAdminText((string) $record->phone, $message);
+
+                        if ($res['success'] ?? false) {
+                            if (! empty($data['mark_contacted']) && $record->status === Lead::STATUS_NEW) {
+                                $record->update(['status' => Lead::STATUS_CONTACTED]);
+                            }
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('ui.crm_lead_template_sent_success', ['name' => $record->name]))
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->danger()
+                                ->title(__('ui.crm_lead_template_sent_failed'))
+                                ->body((string) ($res['error'] ?? ''))
+                                ->send();
+                        }
+
+                        return null;
+                    }),
                 Tables\Actions\Action::make('convert_to_agency')
                     ->label(__('ui.crm_lead_convert_agency_btn'))
                     ->icon('heroicon-o-building-office-2')
@@ -318,6 +415,97 @@ class LeadResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('bulk_send_whatsapp_template')
+                        ->label(__('ui.crm_lead_bulk_send_template_btn'))
+                        ->icon('heroicon-o-chat-bubble-left-right')
+                        ->color('success')
+                        ->modalHeading(__('ui.crm_lead_bulk_send_template_title'))
+                        ->form(function (): array {
+                            $templates = app(LeadOutreachTemplatesService::class);
+                            $defaultLocale = in_array(app()->getLocale(), ['he', 'ar', 'en'], true) ? app()->getLocale() : 'he';
+                            $defaultTemplate = LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM;
+
+                            return [
+                                Forms\Components\Select::make('language')
+                                    ->label(__('ui.send_welcome_wa_language'))
+                                    ->options([
+                                        'he' => 'עברית (Hebrew)',
+                                        'ar' => 'العربية (Arabic)',
+                                        'en' => 'English',
+                                    ])
+                                    ->default($defaultLocale)
+                                    ->live()
+                                    ->afterStateUpdated(function (?string $state, \Filament\Forms\Get $get, \Filament\Forms\Set $set) use ($templates): void {
+                                        $lang = $state ?: 'he';
+                                        $tpl = (string) ($get('template') ?: LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM);
+                                        $set('preview', $templates->render($tpl, null, $lang));
+                                    })
+                                    ->required(),
+                                Forms\Components\Select::make('template')
+                                    ->label(__('ui.crm_lead_choose_template'))
+                                    ->options(fn (\Filament\Forms\Get $get): array => $templates->getTemplateOptions((string) ($get('language') ?: $defaultLocale)))
+                                    ->default($defaultTemplate)
+                                    ->live()
+                                    ->afterStateUpdated(function (?string $state, \Filament\Forms\Get $get, \Filament\Forms\Set $set) use ($templates): void {
+                                        $lang = (string) ($get('language') ?: 'he');
+                                        $tpl = $state ?: LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM;
+                                        $set('preview', $templates->render($tpl, null, $lang));
+                                    })
+                                    ->required(),
+                                Forms\Components\Textarea::make('preview')
+                                    ->label(__('ui.crm_lead_template_preview_label'))
+                                    ->helperText(__('ui.crm_lead_bulk_personalize_note'))
+                                    ->default($templates->render($defaultTemplate, null, $defaultLocale))
+                                    ->rows(10)
+                                    ->disabled()
+                                    ->dehydrated(false),
+                                Forms\Components\Toggle::make('mark_contacted')
+                                    ->label(__('ui.crm_lead_mark_contacted_toggle'))
+                                    ->default(true),
+                            ];
+                        })
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
+                            $wa = app(EvolutionWhatsAppService::class);
+                            if (! $wa->isAdminConnected()) {
+                                Notification::make()
+                                    ->warning()
+                                    ->title(__('ui.send_welcome_wa_admin_not_connected'))
+                                    ->send();
+
+                                return;
+                            }
+
+                            $templates = app(LeadOutreachTemplatesService::class);
+                            $lang = (string) ($data['language'] ?? 'he');
+                            $tpl = (string) ($data['template'] ?? LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM);
+                            $sent = 0;
+                            $failed = 0;
+
+                            foreach ($records as $lead) {
+                                if (blank($lead->phone)) {
+                                    $failed++;
+                                    continue;
+                                }
+
+                                $text = $templates->render($tpl, $lead, $lang);
+                                $res = $wa->sendAdminText((string) $lead->phone, $text);
+
+                                if ($res['success'] ?? false) {
+                                    $sent++;
+                                    if (! empty($data['mark_contacted']) && $lead->status === Lead::STATUS_NEW) {
+                                        $lead->update(['status' => Lead::STATUS_CONTACTED]);
+                                    }
+                                } else {
+                                    $failed++;
+                                }
+                            }
+
+                            Notification::make()
+                                ->title(__('ui.crm_lead_bulk_send_done', ['sent' => $sent, 'failed' => $failed]))
+                                ->color($sent > 0 ? 'success' : 'warning')
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

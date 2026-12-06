@@ -261,4 +261,85 @@ class MiniLeadsCrmTest extends TestCase
         $this->assertSame('+972 50-123-4567', $leads[0]->phone);
         $this->assertSame('052-9876543', $leads[1]->phone);
     }
+
+    public function test_admin_can_send_ready_whatsapp_templates_single_and_bulk_to_leads(): void
+    {
+        config()->set('services.evolution.url', 'https://wa.test.local');
+        config()->set('services.evolution.key', 'test-key');
+
+        SystemSetting::setValue('admin_whatsapp_instance', 'ts_admin_main');
+        SystemSetting::setValue('admin_whatsapp_status', 'connected');
+
+        $sentMessages = [];
+        Http::fake([
+            'wa.test.local/message/sendText/*' => function ($req) use (&$sentMessages) {
+                $sentMessages[] = $req->data();
+
+                return Http::response(['key' => ['id' => 'wa-tpl-1']], 201);
+            },
+        ]);
+
+        $admin = User::create([
+            'name' => 'Admin Boss',
+            'email' => 'admin-tpl@crm.test',
+            'password' => Hash::make('password123'),
+            'role' => 'super_admin',
+        ]);
+
+        $lead1 = Lead::create([
+            'name' => 'דניאל לוי',
+            'agency_name' => 'סקיי ליין תיירות',
+            'phone' => '050-1234567',
+            'source' => Lead::SOURCE_FACEBOOK,
+            'status' => Lead::STATUS_NEW,
+        ]);
+
+        $lead2 = Lead::create([
+            'name' => 'أحمد سعيد',
+            'agency_name' => 'سفريات النجوم',
+            'phone' => '052-7654321',
+            'source' => Lead::SOURCE_INSTAGRAM,
+            'status' => Lead::STATUS_NEW,
+        ]);
+
+        $templates = app(\App\Services\LeadOutreachTemplatesService::class);
+        $heMsg = $templates->render(\App\Services\LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM, $lead1, 'he');
+        $arMsg = $templates->render(\App\Services\LeadOutreachTemplatesService::TEMPLATE_FREE_TRIAL, $lead2, 'ar');
+        $this->assertStringContainsString('דניאל לוי', $heMsg);
+        $this->assertStringContainsString('סקיי ליין תיירות', $heMsg);
+        $this->assertStringContainsString('أحمد سعيد', $arMsg);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        // Single lead template send
+        Livewire::actingAs($admin)
+            ->test(AdminListLeads::class)
+            ->callTableAction('send_whatsapp_template', $lead1, data: [
+                'language' => 'he',
+                'template' => \App\Services\LeadOutreachTemplatesService::TEMPLATE_NEW_SYSTEM,
+                'message' => $heMsg,
+                'delivery_mode' => 'direct',
+                'mark_contacted' => true,
+            ]);
+
+        $lead1->refresh();
+        $this->assertSame(Lead::STATUS_CONTACTED, $lead1->status);
+        $this->assertCount(1, $sentMessages);
+        $this->assertSame('972501234567', $sentMessages[0]['number']);
+
+        // Bulk template send to lead2
+        Livewire::actingAs($admin)
+            ->test(AdminListLeads::class)
+            ->callTableBulkAction('bulk_send_whatsapp_template', [$lead2], data: [
+                'language' => 'ar',
+                'template' => \App\Services\LeadOutreachTemplatesService::TEMPLATE_FREE_TRIAL,
+                'mark_contacted' => true,
+            ]);
+
+        $lead2->refresh();
+        $this->assertSame(Lead::STATUS_CONTACTED, $lead2->status);
+        $this->assertCount(2, $sentMessages);
+        $this->assertSame('972527654321', $sentMessages[1]['number']);
+        $this->assertStringContainsString('أحمد سعيد', $sentMessages[1]['text']);
+    }
 }
