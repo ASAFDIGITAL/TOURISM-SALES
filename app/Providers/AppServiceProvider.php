@@ -40,6 +40,12 @@ class AppServiceProvider extends ServiceProvider
         Table::$defaultNumberLocale = 'en';
         Infolist::$defaultNumberLocale = 'en';
 
+        // Allow copy-pasted phone numbers from WhatsApp/Facebook/Arabic keyboards (invisible BiDi marks,
+        // non-breaking spaces, Arabic-Indic/Persian digits, parentheses, hyphens, slashes, leading +).
+        \Filament\Forms\Components\TextInput::configureUsing(function (\Filament\Forms\Components\TextInput $component): void {
+            $component->telRegex('/^[\s\x{00A0}\p{Cf}+()0-9\x{0660}-\x{0669}\x{06F0}-\x{06F9}\-.\/]+$/u');
+        });
+
         Event::listen(Login::class, function (Login $event): void {
             $user = $event->user;
             if (! $user instanceof User || $user->isSuperAdmin()) {

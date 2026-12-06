@@ -218,4 +218,47 @@ class MiniLeadsCrmTest extends TestCase
         $this->assertSame($tenant->id, $owner->tenant_id);
         $this->assertTrue($owner->isAgencyOwner());
     }
+
+    public function test_admin_create_lead_accepts_whatsapp_pasted_and_arabic_digit_phone_numbers(): void
+    {
+        $admin = User::create([
+            'name' => 'Admin Boss',
+            'email' => 'admin-phone-lead@crm.test',
+            'password' => Hash::make('password123'),
+            'role' => 'super_admin',
+            'language' => 'ar',
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        // Phone copied from WhatsApp with invisible BiDi markers (\u{202A} ... \u{202C}) & non-breaking space
+        Livewire::actingAs($admin)
+            ->test(\App\Filament\Resources\LeadResource\Pages\CreateLead::class)
+            ->fillForm([
+                'name' => 'أحمد خليل',
+                'agency_name' => 'الرحلات الذهبية',
+                'phone' => "\u{202A}+972\u{00A0}50-123-4567\u{202C}",
+                'source' => Lead::SOURCE_FACEBOOK,
+                'status' => Lead::STATUS_NEW,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        // Phone typed with Arabic-Indic digits (٠٥٢-٩٨٧٦٥٤٣)
+        Livewire::actingAs($admin)
+            ->test(\App\Filament\Resources\LeadResource\Pages\CreateLead::class)
+            ->fillForm([
+                'name' => 'سامي منصور',
+                'phone' => '٠٥٢-٩٨٧٦٥٤٣',
+                'source' => Lead::SOURCE_WHATSAPP,
+                'status' => Lead::STATUS_NEW,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $leads = Lead::whereNull('tenant_id')->orderBy('id')->get();
+        $this->assertCount(2, $leads);
+        $this->assertSame('+972 50-123-4567', $leads[0]->phone);
+        $this->assertSame('052-9876543', $leads[1]->phone);
+    }
 }

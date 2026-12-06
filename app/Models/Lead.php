@@ -59,6 +59,32 @@ class Lead extends Model
         'converted_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $lead): void {
+            if (is_string($lead->phone) && $lead->phone !== '') {
+                $lead->phone = self::sanitizePhone($lead->phone);
+            }
+        });
+    }
+
+    public static function sanitizePhone(string $phone): string
+    {
+        // Strip invisible Unicode direction/format marks (e.g. copied from WhatsApp)
+        $clean = preg_replace('/\p{Cf}+/u', '', $phone) ?? $phone;
+        // Replace non-breaking spaces with regular spaces
+        $clean = str_replace("\xC2\xA0", ' ', $clean);
+        // Convert Arabic-Indic and Persian digits to Western 0-9
+        $clean = strtr($clean, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]);
+
+        return trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
