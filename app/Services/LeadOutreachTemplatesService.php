@@ -11,6 +11,9 @@ class LeadOutreachTemplatesService
     public const TEMPLATE_FREE_DEMO = 'free_demo_offer';
     public const TEMPLATE_WHATSAPP_HOOK = 'whatsapp_automation_hook';
     public const TEMPLATE_FOLLOWUP = 'gentle_followup';
+    public const TEMPLATE_HAS_SYSTEM_CURIOSITY = 'already_has_system_curiosity';
+    public const TEMPLATE_HAS_SYSTEM_COMPARE = 'already_has_system_compare';
+    public const TEMPLATE_HAS_SYSTEM_SHORT = 'already_has_system_short';
 
     /**
      * @return array<string, string>
@@ -26,6 +29,9 @@ class LeadOutreachTemplatesService
                 self::TEMPLATE_FREE_DEMO => '🎯 عرض توضيحي مجاني (10 دقائق)',
                 self::TEMPLATE_WHATSAPP_HOOK => '💬 عروض الأسعار، التذكيرات التلقائية وواتساب',
                 self::TEMPLATE_FOLLOWUP => '👋 متابعة لطيفة لليد لم يرد بعد',
+                self::TEMPLATE_HAS_SYSTEM_CURIOSITY => '🔥 رد على "عندي نظام": فضول وتميّز (موصى به)',
+                self::TEMPLATE_HAS_SYSTEM_COMPARE => '⚖️ رد على "عندي نظام": مقارنة الميزات + 14 يوم مجاناً',
+                self::TEMPLATE_HAS_SYSTEM_SHORT => '💬 رد قصير على "عندي نظام": أي نظام تستخدم؟',
             ],
             'en' => [
                 self::TEMPLATE_NEW_SYSTEM => '🚀 New Travel Agency CRM Launch Intro',
@@ -33,6 +39,9 @@ class LeadOutreachTemplatesService
                 self::TEMPLATE_FREE_DEMO => '🎯 Quick 10-Min Free Live Demo Offer',
                 self::TEMPLATE_WHATSAPP_HOOK => '💬 WhatsApp Automation, Quotes & Branded PDFs',
                 self::TEMPLATE_FOLLOWUP => '👋 Friendly Follow-Up Reminder',
+                self::TEMPLATE_HAS_SYSTEM_CURIOSITY => '🔥 Reply to "I have a system": Curiosity & Edge',
+                self::TEMPLATE_HAS_SYSTEM_COMPARE => '⚖️ Reply to "I have a system": Compare + Free Trial',
+                self::TEMPLATE_HAS_SYSTEM_SHORT => '💬 Short Reply to "I have a system": Which one?',
             ],
             default => [
                 self::TEMPLATE_NEW_SYSTEM => '🚀 פתיחת מערכת חדשה לניהול סוכנות תיירות',
@@ -40,6 +49,9 @@ class LeadOutreachTemplatesService
                 self::TEMPLATE_FREE_DEMO => '🎯 הצעה להדגמה קצרה של 10 דקות בחינם',
                 self::TEMPLATE_WHATSAPP_HOOK => '💬 אוטומציית וואטסאפ, הצעות מחיר וקבלות PDF',
                 self::TEMPLATE_FOLLOWUP => '👋 תזכורת / פולואפ קצר וחם',
+                self::TEMPLATE_HAS_SYSTEM_CURIOSITY => '🔥 תגובה ל-"יש לי מערכת": סקרנות ובידול (מומלץ)',
+                self::TEMPLATE_HAS_SYSTEM_COMPARE => '⚖️ תגובה ל-"יש לי מערכת": יתרונות + 14 יום חינם',
+                self::TEMPLATE_HAS_SYSTEM_SHORT => '💬 תגובה קצרה ל-"יש לי מערכת": באיזו מערכת אתה עובד?',
             ],
         };
     }
@@ -107,6 +119,25 @@ class LeadOutreachTemplatesService
                 . "🔗 קישור ישיר למערכת:\n{$registerUrl}\n\n"
                 . "אם יש לך שאלה כלשהי — אני זמין כאן בשבילך 😊",
 
+            self::TEMPLATE_HAS_SYSTEM_CURIOSITY => "{$greet} 🙌\n\n"
+                . "מעולה, כל הכבוד שאתה כבר עובד מסודר!\n"
+                . "סתם מתוך סקרנות — במערכת שלך היום יש גם *חיבור ישיר לוואטסאפ העסקי* עם תזכורות אוטומטיות לפני טיסה, תוקף דרכון וגבייה, וגם *הצעות מחיר ממותגות שהלקוח מאשר בקליק*?\n\n"
+                . "הרבה סוכנים שעברו אלינו באו ממערכות קיימות רק בגלל האוטומציות האלה (וגם חסכו משמעותית בעלות החודשית).\n"
+                . "אם תרצה הצצה קצרה של 5 דקות להשוואה בלי שום התחייבות — תגיד לי 😊",
+
+            self::TEMPLATE_HAS_SYSTEM_COMPARE => "{$greet} ✈️\n\n"
+                . "מצוין! זה סימן שאתה יודע כמה סדר חוסך זמן.\n"
+                . "ההבדל אצלנו ב-*TOURISM-SALES* הוא שהיא בנויה מאפס לסוכני נסיעות בארץ (עברית, ערבית ואנגלית) וכוללת *הכל בחבילה אחת* בלי לשלם על תוספות:\n\n"
+                . "✅ וואטסאפ עסקי ישיר + קמפיינים ללקוחות\n"
+                . "✅ הצעות מחיר ודפי חבילות נופש + קבלות PDF ממותגות\n"
+                . "✅ תזכורות אוטומטיות לטיסות, דרכונים ויתרות תשלום\n"
+                . "✅ מחיר נוח משמעותית מהמערכות הוותיקות\n\n"
+                . "תוכל לפתוח *14 יום חינם בלי כרטיס אשראי* ולהשוות בעצמך בזמן שנוח לך:\n{$registerUrl}",
+
+            self::TEMPLATE_HAS_SYSTEM_SHORT => "{$greet} 😊\n\n"
+                . "מעולה! באיזו מערכת אתה עובד היום?\n"
+                . "אשמח לבדוק אם אנחנו יכולים לתת לך יותר כלים (כמו וואטסאפ אוטומטי והצעות מחיר בקליק) במחיר טוב יותר — ואם שלך עדיפה לך, אגיד לך בכנות להישאר איתה 🙌",
+
             default => "{$greet} ✈️\n\n"
                 . "פתחנו מערכת חדשה וחכמה במיוחד לניהול סוכנויות תיירות — *TOURISM-SALES* (מבית ASAF DIGITAL)!\n\n"
                 . "במקום אקסלים והודעות מפוזרות, הכל מנוהל במקום אחד{$agencyMention}:\n"
@@ -159,6 +190,25 @@ class LeadOutreachTemplatesService
                 . "🔗 رابط مباشر للتسجيل:\n{$registerUrl}\n\n"
                 . "أنا هنا لأي استفسار 😊",
 
+            self::TEMPLATE_HAS_SYSTEM_CURIOSITY => "{$greet} 🙌\n\n"
+                . "ممتاز، يعطيك العافية إنك بتشتغل بشكل منظم!\n"
+                . "بس سؤال سريع — النظام اللي عندك اليوم فيه *ربط مباشر مع واتساب مكتبك* لإرسال تذكيرات تلقائية قبل الرحلة وانتهاء الجواز والمدفوعات، مع *عروض أسعار بشعارك يوافق عليها العميل بضغطة زر*؟\n\n"
+                . "كثير وكالات انتقلت عنا من أنظمة ثانية بس عشان هالأتمتة (ووفّروا كمان بالاشتراك الشهري).\n"
+                . "إذا بتحب تشوف نظرة سريعة 5 دقائق للمقارنة بدون أي التزام — احكيلي 😊",
+
+            self::TEMPLATE_HAS_SYSTEM_COMPARE => "{$greet} ✈️\n\n"
+                . "ممتاز! هذا دليل إنك عارف قدّيش التنظيم بوفّر وقت.\n"
+                . "الفرق عندنا في *TOURISM-SALES* إنها مبنية خصيصاً لوكالات السفر (عربي، عبري وإنجليزي) وبتشمل *كل شي بباقة وحدة* بدون تكاليف إضافية:\n\n"
+                . "✅ ربط واتساب مباشر + حملات لعملائك\n"
+                . "✅ عروض أسعار وصفحات باقات + إيصالات PDF بشعارك\n"
+                . "✅ تذكيرات تلقائية للرحلات، الجوازات والدفعات\n"
+                . "✅ سعر أوفر بكثير من الأنظمة القديمة\n\n"
+                . "بتقدر تفتح *14 يوم مجاناً بدون بطاقة* وتقارن بنفسك وقت ما بدك:\n{$registerUrl}",
+
+            self::TEMPLATE_HAS_SYSTEM_SHORT => "{$greet} 😊\n\n"
+                . "ممتاز! على أي نظام بتشتغل اليوم؟\n"
+                . "بحب أشوف إذا بنقدر نعطيك ميزات أقوى (مثل أتمتة الواتساب وعروض الأسعار بضغطة زر) بسعر أفضل — وإذا نظامك أنسبلك بقلك بصراحة خليك عليه 🙌",
+
             default => "{$greet} ✈️\n\n"
                 . "أطلقنا نظاماً جديداً ومتطوراً خصيصاً لإدارة وكالات السياحة والسفر — *TOURISM-SALES* (من ASAF DIGITAL)!\n\n"
                 . "بدلاً من ملفات الإكسل والمحادثات المبعثرة، كل شيء في مكان واحد{$agencyMention}:\n"
@@ -210,6 +260,25 @@ class LeadOutreachTemplatesService
                 . "Your *14-day free trial* is ready anytime, and I'd be happy to help set up your account{$agencyMention} in minutes.\n\n"
                 . "🔗 Direct signup link:\n{$registerUrl}\n\n"
                 . "Feel free to reply with any questions 😊",
+
+            self::TEMPLATE_HAS_SYSTEM_CURIOSITY => "{$greet} 🙌\n\n"
+                . "Awesome — love that you're already running organized!\n"
+                . "Quick question out of curiosity: does your current system include *direct Business WhatsApp* with automatic flight, passport & payment reminders, plus *branded quotes clients approve in 1 click*?\n\n"
+                . "Many agencies switched to us from existing systems just for that automation (and saved on their monthly bill too).\n"
+                . "Happy to show you a quick 5-minute side-by-side look with zero obligation if you'd like 😊",
+
+            self::TEMPLATE_HAS_SYSTEM_COMPARE => "{$greet} ✈️\n\n"
+                . "That's great — you already know how much time good software saves.\n"
+                . "What makes *TOURISM-SALES* different is that it's built specifically for travel agencies (Hebrew, Arabic & English) with *everything included in one plan*:\n\n"
+                . "✅ Direct Business WhatsApp + promotional campaigns\n"
+                . "✅ Branded quotes, travel package pages & PDF receipts\n"
+                . "✅ Automated flight, passport & payment reminders\n"
+                . "✅ Significantly better pricing than legacy systems\n\n"
+                . "Feel free to try *14 days free (no credit card)* and compare on your own time:\n{$registerUrl}",
+
+            self::TEMPLATE_HAS_SYSTEM_SHORT => "{$greet} 😊\n\n"
+                . "Great! Which system are you using today?\n"
+                . "I'd be happy to see if we can give you stronger tools (like WhatsApp automation & 1-click quotes) for a better price — and if yours fits you better, I'll honestly tell you to keep it 🙌",
 
             default => "{$greet} ✈️\n\n"
                 . "We just launched *TOURISM-SALES* (by ASAF DIGITAL) — a modern all-in-one CRM built specifically for travel agencies!\n\n"
