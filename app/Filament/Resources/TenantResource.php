@@ -269,7 +269,8 @@ class TenantResource extends Resource
                 Tables\Columns\TextColumn::make('phone')
                     ->label(__('ui.phone'))
                     ->placeholder('-')
-                    ->searchable(),
+                    ->copyable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => \App\Models\Lead::applySmartPhoneSearch($query, $search)),
                 Tables\Columns\TextColumn::make('email')
                     ->label(__('ui.email'))
                     ->searchable(),

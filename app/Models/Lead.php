@@ -86,6 +86,38 @@ class Lead extends Model
         return trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
     }
 
+    /**
+     * Apply smart phone number search ignoring dashes, spaces, +, parentheses, WhatsApp BiDi marks,
+     * Arabic digits, and 972/0 Israeli prefix differences (works on both MySQL and SQLite).
+     */
+    public static function applySmartPhoneSearch(\Illuminate\Database\Eloquent\Builder $query, string $search, string $column = 'phone'): \Illuminate\Database\Eloquent\Builder
+    {
+        $clean = self::sanitizePhone($search);
+        $digits = preg_replace('/\D+/', '', $clean) ?? '';
+
+        return $query->where(function (\Illuminate\Database\Eloquent\Builder $q) use ($column, $clean, $digits): void {
+            $q->where($column, 'like', "%{$clean}%");
+
+            if (strlen($digits) >= 3) {
+                $candidates = [$digits];
+                if (str_starts_with($digits, '972') && strlen($digits) > 4) {
+                    $without972 = substr($digits, 3);
+                    $candidates[] = '0' . $without972;
+                    $candidates[] = $without972;
+                } elseif (str_starts_with($digits, '0') && strlen($digits) > 2) {
+                    $without0 = substr($digits, 1);
+                    $candidates[] = $without0;
+                    $candidates[] = '972' . $without0;
+                }
+
+                $expr = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE({$column}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '')";
+                foreach (array_unique($candidates) as $cand) {
+                    $q->orWhereRaw("{$expr} LIKE ?", ["%{$cand}%"]);
+                }
+            }
+        });
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

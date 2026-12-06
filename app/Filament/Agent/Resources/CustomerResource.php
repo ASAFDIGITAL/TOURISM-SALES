@@ -134,7 +134,8 @@ class CustomerResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('phone')
                     ->label(__('ui.phone'))
-                    ->searchable(),
+                    ->copyable()
+                    ->searchable(query: fn (\Illuminate\Database\Eloquent\Builder $query, string $search): \Illuminate\Database\Eloquent\Builder => \App\Models\Lead::applySmartPhoneSearch($query, $search)),
                 Tables\Columns\TextColumn::make('email')
                     ->label(__('ui.email'))
                     ->searchable(),

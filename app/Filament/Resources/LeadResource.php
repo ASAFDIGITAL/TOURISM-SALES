@@ -130,9 +130,14 @@ class LeadResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('ui.name'))
-                    ->description(fn (Lead $record): ?string => trim(($record->agency_name ? $record->agency_name . ' · ' : '') . ($record->phone ?: $record->email ?: '')) ?: null)
-                    ->searchable(['name', 'agency_name', 'city', 'phone', 'email'])
+                    ->description(fn (Lead $record): ?string => trim(($record->agency_name && $record->agency_name !== $record->name ? $record->agency_name . ' · ' : '') . ($record->email ?: '')) ?: null)
+                    ->searchable(['name', 'agency_name', 'email'])
                     ->weight('bold'),
+                Tables\Columns\TextColumn::make('phone')
+                    ->label(__('ui.phone'))
+                    ->placeholder('—')
+                    ->copyable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => Lead::applySmartPhoneSearch($query, $search)),
                 Tables\Columns\TextColumn::make('city')
                     ->label(__('ui.city'))
                     ->badge()

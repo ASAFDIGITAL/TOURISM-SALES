@@ -433,5 +433,11 @@ class MiniLeadsCrmTest extends TestCase
         $this->assertStringContainsString('שם סוכנות', $importer->buildSampleCsv(true, 'he'));
         $this->assertStringContainsString('اسم الوكالة', $importer->buildSampleCsv(true, 'ar'));
         $this->assertStringContainsString('Destination', $importer->buildSampleCsv(false, 'en'));
+
+        // 4. Smart phone search matches regardless of dashes, spaces, +972, BiDi chars, or Arabic digits
+        $this->assertSame(1, Lead::applySmartPhoneSearch(Lead::query(), '0549876543')->count());
+        $this->assertSame(1, Lead::applySmartPhoneSearch(Lead::query(), "\u{202A}+972 54-987-6543\u{202C}")->count());
+        $this->assertSame(1, Lead::applySmartPhoneSearch(Lead::query(), '٠٥٤٩٨٧٦٥٤٣')->count());
+        $this->assertSame(1, Lead::applySmartPhoneSearch(Lead::query(), '9876543')->count());
     }
 }

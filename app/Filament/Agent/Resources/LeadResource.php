@@ -169,9 +169,14 @@ class LeadResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('ui.name'))
-                    ->description(fn (Lead $record): ?string => $record->phone ?: $record->email)
-                    ->searchable(['name', 'phone', 'email'])
+                    ->description(fn (Lead $record): ?string => $record->email ?: null)
+                    ->searchable(['name', 'email'])
                     ->weight('bold'),
+                Tables\Columns\TextColumn::make('phone')
+                    ->label(__('ui.phone'))
+                    ->placeholder('—')
+                    ->copyable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => Lead::applySmartPhoneSearch($query, $search)),
                 Tables\Columns\TextColumn::make('source')
                     ->label(__('ui.crm_lead_source'))
                     ->formatStateUsing(fn (?string $state): string => Lead::sourceOptions()[$state] ?? (string) $state)
