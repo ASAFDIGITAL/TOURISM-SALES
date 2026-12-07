@@ -24,19 +24,19 @@ class ListTrips extends ListRecords
     {
         $base = fn (): Builder => TripResource::getEloquentQuery();
 
-        $quotesScope = fn (Builder $q): Builder => $q->where('status', Trip::STATUS_QUOTE);
+        $quotesScope = fn (Builder $query): Builder => $query->where('status', Trip::STATUS_QUOTE);
 
-        $upcomingScope = fn (Builder $q): Builder => $q
+        $upcomingScope = fn (Builder $query): Builder => $query
             ->where('status', '!=', Trip::STATUS_CANCELLED)
             ->whereNotNull('start_date')
             ->whereDate('start_date', '>=', now()->toDateString())
             ->whereDate('start_date', '<=', now()->addDays(30)->toDateString());
 
         $unpaidIds = Trip::matchingPaymentStateIds($base(), 'unpaid');
-        $unpaidScope = fn (Builder $q): Builder => $q->whereIn('trips.id', $unpaidIds ?: [0]);
+        $unpaidScope = fn (Builder $query): Builder => $query->whereIn('trips.id', $unpaidIds ?: [0]);
 
-        $confirmedScope = fn (Builder $q): Builder => $q->where('status', Trip::STATUS_CONFIRMED);
-        $completedScope = fn (Builder $q): Builder => $q->where('status', Trip::STATUS_COMPLETED);
+        $confirmedScope = fn (Builder $query): Builder => $query->where('status', Trip::STATUS_CONFIRMED);
+        $completedScope = fn (Builder $query): Builder => $query->where('status', Trip::STATUS_COMPLETED);
 
         return [
             'all' => Tab::make(__('ui.tab_all_tenants'))
